@@ -127,6 +127,29 @@ class Workspace:
             path.touch()
             log.info("created %s", rel)
 
+    def rename(self, src_rel: str, dst_rel: str) -> str:
+        """Rename/move a file inside the project. Returns the new relative path."""
+        src = self.resolve(src_rel)
+        dst = self.resolve(dst_rel)
+        if not src.is_file():
+            raise FileNotFoundError(src_rel)
+        # resolve() returns the on-disk spelling on Windows, which would turn a
+        # case-only rename (foo.py -> Foo.py) into a no-op. Keep the requested name.
+        dst = dst.with_name(Path(dst_rel).name)
+        if self.rel(src) == self.rel(dst):
+            raise ValueError("That's already the file's name")
+        if dst.exists() and not os.path.samefile(src, dst):
+            raise ValueError("A file with that name already exists")
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        src.rename(dst)
+
+        old, new = self.rel(src), self.rel(dst)
+        for table in (self.known, self.crlf):
+            if old in table:
+                table[new] = table.pop(old)
+        log.info("renamed %s -> %s", old, new)
+        return new
+
 
 # --------------------------------------------------------------------------- app
 def build_app(ws_root: Workspace, token: str) -> FastAPI:
@@ -236,19 +259,29 @@ def build_app(ws_root: Workspace, token: str) -> FastAPI:
                         log.info("write %s (%d chars, %.1f ms)", rel, len(content), (time.perf_counter() - started) * 1000)
                         await send({"type": "ack", "path": rel, "seq": seq})
 
+                    elif kind == "rename":
+                        old = msg.get("path")
+                        new = ws_root.rename(old, msg.get("to"))
+                        if old in last_seq:
+                            last_seq[new] = last_seq.pop(old)   # the phone keeps counting seq for the new name
+                        if state["path"] == old:
+                            state.update(path=new, mtime=ws_root.resolve(new).stat().st_mtime_ns)
+                        await send({"type": "renamed", "from": old, "to": new})
+
                     elif kind == "ping":
                         await send({"type": "pong"})
 
                     else:
                         await send({"type": "error", "message": f"Unknown message type: {kind}"})
 
+                # `op` lets the phone tell which request failed (e.g. to cancel a pending rename).
                 except FileNotFoundError:
-                    await send({"type": "error", "message": "File not found"})
+                    await send({"type": "error", "op": kind, "message": "File not found"})
                 except UnicodeDecodeError:
-                    await send({"type": "error", "message": "Not a UTF-8 text file"})
+                    await send({"type": "error", "op": kind, "message": "Not a UTF-8 text file"})
                 except (ValueError, OSError) as exc:
                     log.warning("%s failed: %s", kind, exc)
-                    await send({"type": "error", "message": str(exc)})
+                    await send({"type": "error", "op": kind, "message": str(exc)})
         except WebSocketDisconnect:
             pass
         finally:

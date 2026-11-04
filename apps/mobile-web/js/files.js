@@ -19,11 +19,19 @@ export async function loadFiles(token) {
   }
 }
 
+export const hasFile = (path) => files.includes(path);
+
 /** Add a path the phone just created, so it shows up without a refresh. */
 export function addFile(path) {
   if (files.includes(path)) return;
   files.push(path);
   files.sort();
+}
+
+/** Update the list after a rename confirmed by the PC. */
+export function replaceFile(from, to) {
+  files = files.filter((path) => path !== from);
+  addFile(to);
 }
 
 export function renderFileList() {
@@ -40,21 +48,37 @@ export function renderFileList() {
   list.replaceChildren(...matches.map(fileItem));
 }
 
+/** One row: [name + folder (opens the file)] [✎ rename] */
 function fileItem(path) {
+  const name = baseName(path);
+
+  const open = actionButton("file-list__open", "open", path);
+  open.append(textSpan("file-list__name", name), textSpan("file-list__dir", dirName(path) || "/"));
+
+  const rename = actionButton("btn--icon btn--ghost file-list__rename", "rename", path);
+  rename.textContent = "✎";
+  rename.setAttribute("aria-label", `Rename ${name}`);
+
   const li = document.createElement("li");
+  li.className = "file-list__item";
+  li.append(open, rename);
+  return li;
+}
+
+function actionButton(className, action, path) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "file-list__item";
-  button.dataset.action = "open";
+  button.className = className;
+  button.dataset.action = action;
   button.dataset.path = path;
+  return button;
+}
 
-  const dir = document.createElement("span");
-  dir.className = "file-list__dir";
-  dir.textContent = dirName(path) || "/";
-
-  button.append(baseName(path), dir);
-  li.append(button);
-  return li;
+function textSpan(className, text) {
+  const span = document.createElement("span");
+  span.className = className;
+  span.textContent = text;
+  return span;
 }
 
 function emptyItem(text) {

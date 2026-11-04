@@ -47,6 +47,7 @@
           <span id="file-name">—</span>
           <span class="app-header__subtitle" id="file-dir"></span>
         </div>
+        <button type="button" class="btn--icon" data-action="rename-current" aria-label="Rename this file">✎</button>
         <span class="pill" data-conn>…</span>
       </header>
 
@@ -81,6 +82,21 @@
     </section>
 
   </div>
+
+  <!-- ===== Path dialog (New file / Rename), driven by js/dialog.js ===== -->
+  <dialog class="dialog" id="path-dialog" aria-labelledby="path-dialog-title">
+    <form class="dialog__form" id="path-dialog-form" novalidate>
+      <h2 class="dialog__title" id="path-dialog-title">New file</h2>
+      <label class="dialog__label" for="path-dialog-input">Path, relative to the project</label>
+      <input id="path-dialog-input" type="text" aria-describedby="path-dialog-error" enterkeyhint="done"
+             autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false">
+      <p class="dialog__error" id="path-dialog-error" role="alert" hidden></p>
+      <div class="dialog__actions">
+        <button type="button" data-action="dialog-cancel">Cancel</button>
+        <button type="submit" class="btn--primary" id="path-dialog-submit">Create</button>
+      </div>
+    </form>
+  </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>

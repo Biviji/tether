@@ -12,6 +12,20 @@
   font-weight: 600;
 }
 
+/* Square icon button, e.g. ⟳ and ✎ */
+.btn--icon {
+  min-width: var(--tap-size);
+  min-height: var(--tap-size);
+  padding-inline: 0;
+}
+
+/* No border or fill; for secondary actions inside a row */
+.btn--ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-muted);
+}
+
 /* ---------- App header ---------- */
 .app-header {
   display: flex;
@@ -70,21 +84,38 @@
 }
 
 .file-list__item {
-  display: block;
-  width: 100%;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* The main tap area: name + folder, opens the file */
+.file-list__open {
+  flex: 1;
+  min-width: 0;
   padding: var(--space-6) var(--space-7);
   border: 0;
-  border-bottom: 1px solid var(--color-border);
   border-radius: 0;
   background: none;
   text-align: left;
   cursor: pointer;
 }
 
+.file-list__name,
 .file-list__dir {
   display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.file-list__dir {
   color: var(--color-muted);
   font-size: var(--font-size-small);
+}
+
+.file-list__rename {
+  margin-right: var(--space-2);
 }
 
 .file-list__empty {
@@ -142,6 +173,55 @@
   -webkit-user-select: none;
   user-select: none;
   touch-action: manipulation;
+}
+
+/* ---------- Path dialog (New file / Rename) ---------- */
+.dialog {
+  width: min(var(--dialog-width), calc(100vw - 2 * var(--space-8)));
+  /* Sit near the top so the on-screen keyboard doesn't cover it */
+  margin-block: calc(env(safe-area-inset-top) + var(--space-10)) auto;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.dialog::backdrop {
+  background: var(--color-backdrop);
+}
+
+.dialog__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-8);
+}
+
+.dialog__title {
+  margin: 0;
+  font-size: var(--font-size-title);
+}
+
+.dialog__label {
+  color: var(--color-muted);
+  font-size: var(--font-size-label);
+}
+
+.dialog__error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-label);
+}
+
+.dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--color-danger);
 }
 
 /* ---------- Toast ---------- */

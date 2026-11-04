@@ -7,6 +7,9 @@
  * sentSeq  = newest edit we have sent.
  *
  * seq > ackedSeq means the phone has edits the PC hasn't saved yet.
+ *
+ * While a rename of the open file is in flight, writes are held back: a write
+ * sent with the old name after the rename would recreate the old file.
  */
 import { $ } from "./ui.js";
 
@@ -21,6 +24,7 @@ let seq = 0;
 let ackedSeq = 0;
 let sentSeq = 0;
 let writeTimer = null;
+let writesHeld = false;
 
 export function initSync(socketApi, textGetter) {
   socket = socketApi;
@@ -42,6 +46,20 @@ export function endSession() {
   renderSyncState();
 }
 
+/* ---------- Rename ---------- */
+/** Flush pending edits under the current name, then stop sending until releaseWrites(). */
+export function holdWrites() {
+  flushNow();
+  writesHeld = true;
+}
+
+/** Resume sending; pass the new name if the open file was renamed. */
+export function releaseWrites(renamedTo = null) {
+  writesHeld = false;
+  if (renamedTo && openPath) openPath = renamedTo;
+  flushNow();
+}
+
 /* ---------- Writes ---------- */
 export function scheduleWrite() {
   seq = ++counter;
@@ -58,7 +76,7 @@ export function flushNow() {
 
 /** force = resend even if this seq was already sent (used after reconnect). */
 export function flushWrite(force) {
-  if (!openPath || !socket.ready) return;
+  if (!openPath || !socket.ready || writesHeld) return;
   if (!force && seq === sentSeq) return;
   sentSeq = seq;
   socket.send({ type: "write", path: openPath, content: getText(), seq });

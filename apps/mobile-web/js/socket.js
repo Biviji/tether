@@ -41,8 +41,11 @@ export function createSocket(token, { onOpen, onClose, onConnecting, onMessage }
 
   return {
     get ready() { return ready; },
+    /** Returns false (and sends nothing) while offline. */
     send(message) {
-      if (ready) ws.send(JSON.stringify(message));
+      if (!ready) return false;
+      ws.send(JSON.stringify(message));
+      return true;
     },
   };
 }

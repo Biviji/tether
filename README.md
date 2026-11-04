@@ -54,6 +54,7 @@ remote-ide/
 │   │       ├── sync.js           #   seq/ack bookkeeping, debounced writes
 │   │       ├── editor.js         #   textarea: smart Enter, Tab, keybar, cursor position
 │   │       ├── files.js          #   file list: load, filter, render
+│   │       ├── dialog.js         #   New file / Rename path dialog
 │   │       ├── api.js            #   HTTP calls
 │   │       └── ui.js             #   toast, view switching, small DOM helpers
 │   └── desktop-agent/agent.py    # FastAPI + WebSocket server on your PC
