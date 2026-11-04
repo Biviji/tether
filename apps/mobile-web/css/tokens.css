@@ -1,0 +1,65 @@
+/* ==========================================================================
+   Design tokens
+   The only place colors, fonts, sizes and radii are defined.
+   Every other stylesheet refers to these variables, never to raw values.
+   ========================================================================== */
+
+:root {
+  /* ---- Colors ---- */
+  --color-bg: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-text: #1d2129;
+  --color-muted: #6b7280;
+  --color-border: #e2e5e9;
+
+  --color-accent: #2563eb;
+  --color-on-accent: #ffffff;
+  --color-ok: #15803d;
+  --color-warn: #b45309;
+  --color-danger: #dc2626;
+
+  --color-code-bg: #ffffff;
+  --color-code-text: #1d2129;
+  --color-key-bg: #e9ecf0;
+
+  --color-toast-bg: #111111;
+  --color-toast-text: #ffffff;
+  /* ---- Typography ---- */
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --font-size-base: 16px;
+  --font-size-code: 14px;
+  --font-size-key: 15px;
+  --font-size-small: 12px;  --line-height-base: 1.4;
+  --line-height-code: 1.5;
+
+  /* ---- Spacing ---- */
+  --space-1: 3px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 10px;
+  --space-6: 12px;
+  --space-7: 14px;
+  --space-8: 20px;
+  --space-9: 24px;
+  /* ---- Shape ---- */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-pill: 999px;
+
+  /* ---- Motion ---- */
+  --duration-fast: 0.2s;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0f1115;
+    --color-surface: #181b21;
+    --color-text: #e6e8eb;
+    --color-muted: #9aa1ab;
+    --color-border: #2a2f37;
+    --color-key-bg: #262b33;
+  }
+}

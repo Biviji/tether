@@ -41,7 +41,21 @@ python agent.py "C:\path\to\your\pycharm\project"
 ```
 remote-ide/
 ├── apps/
-│   ├── mobile-web/index.html     # phone editor (served by the agent)
+│   ├── mobile-web/               # phone editor (served by the agent)
+│   │   ├── index.html            #   markup only
+│   │   ├── css/
+│   │   │   ├── tokens.css        #   design variables: colors, fonts, spacing, light/dark
+│   │   │   ├── base.css          #   reset + plain element styles
+│   │   │   ├── layout.css        #   app shell and views
+│   │   │   └── components.css    #   header, file list, editor, keybar, toast (BEM)
+│   │   └── js/                   #   ES modules
+│   │       ├── main.js           #   entry point: wires modules, routes messages, actions
+│   │       ├── socket.js         #   WebSocket + auto-reconnect
+│   │       ├── sync.js           #   seq/ack bookkeeping, debounced writes
+│   │       ├── editor.js         #   textarea: smart Enter, Tab, keybar, cursor position
+│   │       ├── files.js          #   file list: load, filter, render
+│   │       ├── api.js            #   HTTP calls
+│   │       └── ui.js             #   toast, view switching, small DOM helpers
 │   └── desktop-agent/agent.py    # FastAPI + WebSocket server on your PC
 └── packages/protocol/PROTOCOL.md # message format between phone and agent
 ```

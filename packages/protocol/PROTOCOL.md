@@ -25,5 +25,5 @@ Paths are always relative to the project root and use `/`.
   v0.2 can switch to diffs.
 - Conflicts: if both sides edit before syncing, the phone wins (last write wins). v0.2 replaces this with a merge.
 - Line endings: the agent keeps a file's existing CRLF/LF style; the phone always sees LF.
-
-HTTP: `GET /?t=` serves the phone page, `GET /api/files?t=` lists files, `GET /health` is a liveness check.
+HTTP: `GET /?t=` serves the phone page, `GET /css/*` and `GET /js/*` serve its stylesheets and scripts
+(no token; they contain no secrets), `GET /api/files?t=` lists files, `GET /health` is a liveness check.

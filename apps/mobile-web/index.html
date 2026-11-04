@@ -1,318 +1,87 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Remote IDE">
-<title>Remote IDE</title>
-<style>
-:root{
-  --bg:#f4f5f7; --panel:#ffffff; --text:#1d2129; --muted:#6b7280; --border:#e2e5e9;
-  --accent:#2563eb; --danger:#dc2626; --ok:#15803d; --warn:#b45309;
-  --code-bg:#ffffff; --code-text:#1d2129; --key-bg:#e9ecf0;
-}
-@media (prefers-color-scheme: dark){
-  :root{ --bg:#0f1115; --panel:#181b21; --text:#e6e8eb; --muted:#9aa1ab; --border:#2a2f37; --key-bg:#262b33; }
-}
-*{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
-  font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
-.app{height:var(--vh,100dvh);display:flex;flex-direction:column;overflow:hidden}
-header{display:flex;align-items:center;gap:8px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));
-  background:var(--panel);border-bottom:1px solid var(--border)}
-.title{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sub{display:block;font-weight:400;font-size:12px;color:var(--muted)}
-button{font:inherit;border:1px solid var(--border);background:var(--panel);color:var(--text);border-radius:10px;padding:8px 12px}
-button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-input{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--panel);color:var(--text)}
-.view{flex:1;min-height:0;display:flex;flex-direction:column}
-.view[hidden]{display:none}
-.toolbar{display:flex;gap:8px;padding:10px 12px}
-.toolbar input{flex:1}
-.scroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
-ul{list-style:none;margin:0;padding:0;background:var(--panel);border-top:1px solid var(--border)}
-li{padding:12px 14px;border-bottom:1px solid var(--border);cursor:pointer}
-li .d{font-size:12px;color:var(--muted)}
-.empty{padding:24px;text-align:center;color:var(--muted);cursor:default}
-.pill{font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid var(--border);white-space:nowrap}
-.pill.ok{color:var(--ok)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--danger)}
-textarea{flex:1;width:100%;border:0;margin:0;padding:12px;resize:none;outline:none;
-  background:var(--code-bg);color:var(--code-text);caret-color:var(--accent);
-  font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;overflow:auto;tab-size:4}
-.status{font-size:12px;color:var(--muted);padding:4px 12px;background:var(--panel);display:flex;justify-content:space-between;border-top:1px solid var(--border)}
-.keybar{display:flex;flex-wrap:wrap;gap:6px;padding:6px 8px;background:var(--panel);border-top:1px solid var(--border)}
-.keybar button{flex:1 0 11%;padding:7px 0;border-radius:8px;background:var(--key-bg);border:0;
-  font:15px ui-monospace,Menlo,monospace;-webkit-user-select:none;user-select:none;touch-action:manipulation}
-#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);
-  background:#111;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}
-#toast.show{opacity:1} #toast.err{background:var(--danger)}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Remote IDE">
+  <title>Remote IDE</title>
+
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+
+  <script type="module" src="js/main.js"></script>
 </head>
 <body>
-<div class="app">
-  <section class="view" id="v-files">
-    <header>
-      <div class="title" id="proj">Project<span class="sub">files on your PC</span></div>
-      <span class="pill" id="conn1">connecting…</span>
-      <button data-action="refresh" aria-label="Refresh">⟳</button>
-    </header>
-    <div class="toolbar">
-      <input id="filter" type="search" placeholder="Search files…" autocapitalize="off" autocorrect="off" spellcheck="false">
-      <button class="primary" data-action="new">+ New</button>
-    </div>
-    <div class="scroll"><ul id="list"></ul></div>
-  </section>
+  <div class="app">
 
-  <section class="view" id="v-editor" hidden>
-    <header>
-      <button data-action="back">‹ Files</button>
-      <div class="title" id="fname">—<span class="sub" id="fdir"></span></div>
-      <span class="pill" id="conn2">…</span>
-    </header>
-    <textarea id="code" wrap="off" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
-    <div class="status"><span id="pos">Ln 1, Col 1</span><span id="sync">—</span></div>
-    <div class="keybar" id="keybar">
-      <button data-key="tab">⇥</button><button data-key="outdent">⇤</button>
-      <button data-key="(">(</button><button data-key=")">)</button>
-      <button data-key="[">[</button><button data-key="]">]</button>
-      <button data-key="{">{</button><button data-key="}">}</button>
-      <button data-key=":">:</button><button data-key=";">;</button>
-      <button data-key="=">=</button><button data-key="&quot;">"</button>
-      <button data-key="'">'</button><button data-key="#">#</button>
-      <button data-key="_">_</button><button data-key="<">&lt;</button>
-      <button data-key=">">&gt;</button><button data-key="undo">↶</button>
-    </div>
-  </section>
-</div>
-<div id="toast"></div>
+    <!-- ===== View 1: file list ===== -->
+    <section class="view" id="view-files">
+      <header class="app-header">
+        <div class="app-header__title">
+          <span id="project-name">Project</span>
+          <span class="app-header__subtitle">files on your PC</span>
+        </div>
+        <span class="pill" data-conn>connecting…</span>
+        <button type="button" data-action="refresh" aria-label="Refresh file list">⟳</button>
+      </header>
 
-<script>
-(function(){
-"use strict";
-var $ = function(id){ return document.getElementById(id); };
-var TOKEN = new URLSearchParams(location.search).get("t") || "";
-var WRITE_DELAY = 150;              // ms of typing pause before we send to the PC
+      <div class="toolbar">
+        <input class="toolbar__search" id="file-filter" type="search" placeholder="Search files…"
+               autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button type="button" class="btn--primary" data-action="new">+ New</button>
+      </div>
 
-var ta = $("code");
-var files = [];
-var cur = null;                     // {path}
-var seq = 0, ackedSeq = 0, sentSeq = 0;
-var ws = null, wsReady = false, retry = 0, writeTimer = null;
+      <div class="scroll">
+        <ul class="file-list" id="file-list"></ul>
+      </div>
+    </section>
 
-/* ---------- layout: keep keybar above the iOS keyboard ---------- */
-if (window.visualViewport){
-  var fit = function(){ document.documentElement.style.setProperty("--vh", visualViewport.height+"px"); window.scrollTo(0,0); };
-  visualViewport.addEventListener("resize", fit); fit();
-}
+    <!-- ===== View 2: editor ===== -->
+    <section class="view" id="view-editor" hidden>
+      <header class="app-header">
+        <button type="button" data-action="back">‹ Files</button>
+        <div class="app-header__title">
+          <span id="file-name">—</span>
+          <span class="app-header__subtitle" id="file-dir"></span>
+        </div>
+        <span class="pill" data-conn>…</span>
+      </header>
 
-/* ---------- helpers ---------- */
-var toastTimer;
-function toast(msg, err){
-  var t=$("toast"); t.textContent=msg; t.className="show"+(err?" err":"");
-  clearTimeout(toastTimer); toastTimer=setTimeout(function(){ t.className=""; }, err?4000:1800);
-}
-function esc(s){ return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
-function baseName(p){ var i=p.lastIndexOf("/"); return i<0?p:p.slice(i+1); }
-function dirName(p){ var i=p.lastIndexOf("/"); return i<0?"":p.slice(0,i); }
-function show(id){ $("v-files").hidden = id!=="v-files"; $("v-editor").hidden = id!=="v-editor"; }
+      <textarea class="editor" id="editor" wrap="off" aria-label="File contents"
+                autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
 
-function setConn(text, cls){
-  var a=$("conn1"), b=$("conn2");
-  a.textContent=b.textContent=text;
-  a.className=b.className="pill "+cls;
-}
-function setSync(){
-  if (!cur){ $("sync").textContent="—"; return; }
-  if (seq>ackedSeq) $("sync").textContent = wsReady ? "saving…" : "offline — will sync";
-  else $("sync").textContent = "✓ on PC";
-}
+      <div class="status-bar">
+        <span id="cursor-pos">Ln 1, Col 1</span>
+        <span id="sync-state">—</span>
+      </div>
 
-/* ---------- file list ---------- */
-async function loadFiles(){
-  try{
-    var r = await fetch("/api/files?t="+encodeURIComponent(TOKEN), {cache:"no-store"});
-    if (!r.ok) throw new Error("PC refused ("+r.status+")");
-    var j = await r.json();
-    files = j.files;
-    $("proj").firstChild.nodeValue = j.root;
-    renderList();
-  }catch(e){ toast("Can't reach your PC: "+e.message, true); }
-}
-function renderList(){
-  var q=$("filter").value.trim().toLowerCase(), html="", n=0;
-  for (var i=0;i<files.length && n<300;i++){
-    var p=files[i];
-    if (q && p.toLowerCase().indexOf(q)<0) continue;
-    n++;
-    html+='<li data-action="open" data-path="'+esc(p)+'">'+esc(baseName(p))+
-      '<br><span class="d">'+esc(dirName(p)||"/")+'</span></li>';
-  }
-  $("list").innerHTML = html || '<li class="empty">'+(q?"No matches":"No files")+'</li>';
-}
+      <div class="keybar" id="keybar">
+        <button type="button" class="keybar__key" data-key="tab" aria-label="Indent">⇥</button>
+        <button type="button" class="keybar__key" data-key="outdent" aria-label="Outdent">⇤</button>
+        <button type="button" class="keybar__key" data-key="(">(</button>
+        <button type="button" class="keybar__key" data-key=")">)</button>
+        <button type="button" class="keybar__key" data-key="[">[</button>
+        <button type="button" class="keybar__key" data-key="]">]</button>
+        <button type="button" class="keybar__key" data-key="{">{</button>
+        <button type="button" class="keybar__key" data-key="}">}</button>
+        <button type="button" class="keybar__key" data-key=":">:</button>
+        <button type="button" class="keybar__key" data-key=";">;</button>
+        <button type="button" class="keybar__key" data-key="=">=</button>
+        <button type="button" class="keybar__key" data-key="&quot;">"</button>
+        <button type="button" class="keybar__key" data-key="'">'</button>
+        <button type="button" class="keybar__key" data-key="#">#</button>
+        <button type="button" class="keybar__key" data-key="_">_</button>
+        <button type="button" class="keybar__key" data-key="<">&lt;</button>
+        <button type="button" class="keybar__key" data-key=">">&gt;</button>
+        <button type="button" class="keybar__key" data-key="undo" aria-label="Undo">↶</button>
+      </div>
+    </section>
 
-/* ---------- websocket ---------- */
-function connect(){
-  var proto = location.protocol==="https:" ? "wss:" : "ws:";
-  ws = new WebSocket(proto+"//"+location.host+"/ws?t="+encodeURIComponent(TOKEN));
-  setConn("connecting…","warn");
-  ws.onopen = function(){
-    wsReady=true; retry=0; setConn("PC connected","ok");
-    if (cur){
-      if (seq>ackedSeq) flushWrite(true);                 // phone edits made while offline win
-      send({type:"open", path:cur.path, resume:true});
-    }
-    setSync();
-  };
-  ws.onclose = function(){
-    wsReady=false; setConn("offline","bad"); setSync();
-    var wait = Math.min(8000, 500*Math.pow(2, retry++));
-    setTimeout(connect, wait);
-  };
-  ws.onmessage = function(ev){
-    var m; try{ m=JSON.parse(ev.data); }catch(e){ return; }
-    if (m.type==="opened"){
-      if (!cur || m.path!==cur.path) return;
-      if (seq>ackedSeq) return;                           // we have newer local text; keep it
-      replaceText(m.content);
-      setSync();
-    } else if (m.type==="ack"){
-      if (cur && m.path===cur.path && m.seq>ackedSeq) ackedSeq=m.seq;
-      setSync();
-    } else if (m.type==="external"){
-      if (!cur || m.path!==cur.path) return;
-      if (seq>ackedSeq){ toast("PC edited this file too — your phone version will win", true); return; }
-      replaceText(m.content);
-      toast("Updated from PC");
-    } else if (m.type==="error"){
-      toast(m.message, true);
-    }
-  };
-}
-function send(obj){ if (wsReady) ws.send(JSON.stringify(obj)); }
+  </div>
 
-/* seq = id of the latest local edit; it only ever grows, so the PC can drop
-   out-of-order writes. ackedSeq = newest edit the PC confirmed it saved. */
-var counter = 0;
-function scheduleWrite(){
-  seq = ++counter; setSync();
-  clearTimeout(writeTimer);
-  writeTimer = setTimeout(function(){ flushWrite(false); }, WRITE_DELAY);
-}
-function flushWrite(force){
-  if (!cur || !wsReady) return;
-  if (!force && seq===sentSeq) return;
-  sentSeq = seq;
-  send({type:"write", path:cur.path, content:ta.value, seq:seq});
-}
-
-/* ---------- editor ---------- */
-function openFile(path, create){
-  cur = {path:path};
-  seq = ackedSeq = sentSeq = counter;          // a freshly opened file has nothing unsaved
-  $("fname").firstChild.nodeValue = baseName(path);
-  $("fdir").textContent = dirName(path)||"/";
-  ta.value = "";
-  show("v-editor");
-  send({type:"open", path:path, create:!!create});
-  setSync();
-}
-function replaceText(text){
-  var s=ta.selectionStart, e=ta.selectionEnd, top=ta.scrollTop;
-  ta.value=text;
-  ta.setSelectionRange(Math.min(s,text.length), Math.min(e,text.length));
-  ta.scrollTop=top;
-  updatePos();
-}
-function updatePos(){
-  var s=ta.selectionStart, before=ta.value.slice(0,s), ln=1;
-  for (var i=0;i<before.length;i++) if (before.charCodeAt(i)===10) ln++;
-  $("pos").textContent="Ln "+ln+", Col "+(s-before.lastIndexOf("\n"));
-}
-function insert(text){
-  ta.focus();
-  if (!document.execCommand("insertText", false, text)){
-    ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, "end");
-    ta.dispatchEvent(new Event("input"));
-  }
-}
-function lineStart(){ return ta.value.lastIndexOf("\n", ta.selectionStart-1)+1; }
-function outdent(){
-  var ls=lineStart(), n=0;
-  while (n<4 && ta.value.charAt(ls+n)===" ") n++;
-  if (!n) return;
-  var keep=ta.selectionStart;
-  ta.focus(); ta.setSelectionRange(ls, ls+n);
-  if (!document.execCommand("delete")){ ta.setRangeText("", ls, ls+n, "start"); ta.dispatchEvent(new Event("input")); }
-  var p=Math.max(ls, keep-n); ta.setSelectionRange(p,p);
-}
-function smartEnter(){
-  var line=ta.value.slice(lineStart(), ta.selectionStart);
-  var ind=(line.match(/^[ \t]*/)||[""])[0];
-  insert("\n"+ind+(/[:{\[(]\s*$/.test(line)?"    ":""));
-}
-function handleKey(k){
-  if (k==="tab") insert("    ");
-  else if (k==="outdent") outdent();
-  else if (k==="undo"){ ta.focus(); document.execCommand("undo"); }
-  else insert(k);
-}
-
-ta.addEventListener("keydown", function(e){
-  if (e.isComposing) return;
-  if (e.key==="Enter" && !e.metaKey && !e.ctrlKey){ e.preventDefault(); smartEnter(); }
-  else if (e.key==="Tab"){ e.preventDefault(); if (e.shiftKey) outdent(); else insert("    "); }
-});
-ta.addEventListener("input", function(){
-  if (/[“”‘’]/.test(ta.value) && !/\.(md|txt)$/i.test(cur?cur.path:"")){
-    var s=ta.selectionStart, e2=ta.selectionEnd;   // iOS smart quotes -> straight quotes (same length)
-    ta.value=ta.value.replace(/[“”]/g,'"').replace(/[‘’]/g,"'");
-    ta.setSelectionRange(s,e2);
-  }
-  scheduleWrite(); updatePos();
-});
-ta.addEventListener("click", updatePos);
-ta.addEventListener("keyup", updatePos);
-
-function onKeybar(e){
-  var b=e.target.closest("[data-key]");
-  if (!b) return;
-  e.preventDefault();
-  handleKey(b.dataset.key);
-}
-$("keybar").addEventListener("touchstart", onKeybar, {passive:false});
-$("keybar").addEventListener("mousedown", onKeybar);
-
-/* ---------- one delegated click handler ---------- */
-document.addEventListener("click", function(e){
-  var el=e.target.closest("[data-action]");
-  if (!el) return;
-  var a=el.dataset.action;
-  if (a==="open") openFile(el.dataset.path, false);
-  else if (a==="refresh") loadFiles();
-  else if (a==="new"){
-    var p=prompt("New file path (relative to project)", "leetcode/");
-    if (p && p.trim() && !/\/$/.test(p.trim())){
-      p=p.trim().replace(/^\/+/,"");
-      if (files.indexOf(p)<0){ files.push(p); files.sort(); }
-      openFile(p, true);
-    }
-  }
-  else if (a==="back"){
-    clearTimeout(writeTimer); flushWrite(false);
-    send({type:"close"});
-    cur=null; show("v-files"); renderList();
-  }
-});
-$("filter").addEventListener("input", renderList);
-document.addEventListener("visibilitychange", function(){
-  if (document.hidden){ clearTimeout(writeTimer); flushWrite(false); }
-});
-
-if (!TOKEN){ document.body.innerHTML="<h3 style='padding:20px'>Open this page from the link or QR code shown on your PC.</h3>"; return; }
-connect();
-loadFiles();
-})();
-</script>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

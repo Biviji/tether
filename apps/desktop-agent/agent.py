@@ -16,6 +16,7 @@ import argparse
 import hashlib
 import json
 import logging
+import mimetypes
 import os
 import secrets
 import socket
@@ -27,6 +28,7 @@ import asyncio
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 IGNORED_DIRS = {
     ".git", ".idea", ".vscode", ".venv", "venv", "env", "__pycache__", "node_modules",
@@ -37,7 +39,14 @@ MAX_LISTED_FILES = 5000
 POLL_SECONDS = 0.5              # how often we check the open file for PC-side edits
 
 HERE = Path(__file__).resolve().parent
-PHONE_PAGE = HERE.parent / "mobile-web" / "index.html"
+PHONE_DIR = HERE.parent / "mobile-web"
+PHONE_PAGE = PHONE_DIR / "index.html"
+PHONE_ASSET_DIRS = ("css", "js")   # served as-is; they hold no secrets, so no token needed
+
+# Windows can map .js to text/plain via the registry, and browsers refuse to run
+# ES modules served that way.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
 TOKEN_FILE = Path.home() / ".remote-ide" / "token"
 
 log = logging.getLogger("agent")
@@ -125,6 +134,17 @@ def build_app(ws_root: Workspace, token: str) -> FastAPI:
 
     def token_ok(candidate: str | None) -> bool:
         return bool(candidate) and secrets.compare_digest(candidate, token)
+
+    for folder in PHONE_ASSET_DIRS:
+        app.mount(f"/{folder}", StaticFiles(directory=PHONE_DIR / folder), name=folder)
+
+    @app.middleware("http")
+    async def revalidate_assets(request, call_next):
+        """Make the phone re-check CSS/JS on every load, so edits show up without a stale cache."""
+        response = await call_next(request)
+        if request.url.path.startswith(tuple(f"/{d}/" for d in PHONE_ASSET_DIRS)):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
 
     @app.get("/health")
     def health():

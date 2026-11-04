@@ -1,0 +1,170 @@
+/* ==========================================================================
+   Components
+   One block per UI component, named with BEM: .block, .block__element,
+   .block--modifier.
+   ========================================================================== */
+
+/* ---------- Button variants ---------- */
+.btn--primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+
+/* ---------- App header ---------- */
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+  padding-top: max(var(--space-5), env(safe-area-inset-top));
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.app-header__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.app-header__subtitle {
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--font-size-small);
+  font-weight: 400;
+}
+
+/* ---------- Connection pill ---------- */
+.pill {
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+
+.pill--ok   { color: var(--color-ok); }
+.pill--warn { color: var(--color-warn); }
+.pill--bad  { color: var(--color-danger); }
+
+/* ---------- Toolbar (search + new file) ---------- */
+.toolbar {
+  display: flex;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+}
+
+.toolbar__search {
+  flex: 1;
+}
+
+/* ---------- File list ---------- */
+.file-list {
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.file-list__item {
+  display: block;
+  width: 100%;
+  padding: var(--space-6) var(--space-7);
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.file-list__dir {
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--font-size-small);
+}
+
+.file-list__empty {
+  padding: var(--space-9);
+  color: var(--color-muted);
+  text-align: center;
+}
+
+/* ---------- Code editor ---------- */
+.editor {
+  flex: 1;
+  width: 100%;
+  margin: 0;
+  padding: var(--space-6);
+  overflow: auto;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: var(--color-code-bg);
+  color: var(--color-code-text);
+  caret-color: var(--color-accent);
+  font: var(--font-size-code) / var(--line-height-code) var(--font-code);
+  white-space: pre;
+  tab-size: 4;
+}
+
+/* ---------- Status bar (cursor position + sync state) ---------- */
+.status-bar {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-6);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: var(--font-size-small);
+}
+
+/* ---------- Keybar (extra coding keys above the keyboard) ---------- */
+.keybar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.keybar__key {
+  flex: 1 0 11%;
+  padding: 7px 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-key-bg);
+  font: var(--font-size-key) var(--font-code);
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed;
+  bottom: calc(var(--space-8) + env(safe-area-inset-bottom));
+  left: 50%;
+  max-width: 90vw;
+  padding: var(--space-5) var(--space-7);
+  border-radius: var(--radius-md);
+  background: var(--color-toast-bg);
+  color: var(--color-toast-text);
+  font-size: var(--font-size-code);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity var(--duration-fast);
+}
+
+.toast--visible { opacity: 1; }
+.toast--error   { background: var(--color-danger); }
+
+/* ---------- Full-page notice (e.g. opened without a token) ---------- */
+.notice {
+  padding: var(--space-8);
+}
