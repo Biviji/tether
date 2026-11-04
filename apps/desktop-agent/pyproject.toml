@@ -1,0 +1,21 @@
+[project]
+name = "tether-desktop-agent"
+version = "0.1.0"
+description = "Runs on your PC and syncs your project folder with the Tether phone editor."
+readme = "../../README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "qrcode>=7.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+# The code lives in src/ as top-level packages (api, modules, infrastructure, core).
+# Run with:   python src/main.py <project>
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]
+python_files = ["test_*.py"]

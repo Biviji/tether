@@ -1,0 +1,105 @@
+"""
+Tether desktop agent - application entry point.
+
+Runs on your PC. Serves the phone editor over your local Wi-Fi and writes every
+edit straight into your project folder, so it shows up live in PyCharm (or any IDE
+that reloads files from disk). Edits made on the PC are pushed back to the phone.
+
+Usage (from apps/desktop-agent):
+    python src/main.py /path/to/your/project
+    python src/main.py .                      # current folder
+    python src/main.py . --new-token          # invalidate old phone links
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import uvicorn
+from fastapi import FastAPI
+
+from api.dependencies import Services
+from api.routers import files, health, sync, web
+from config import Settings
+from core.logging import setup_logging
+from infrastructure.filesystem.local_fs import LocalFileSystem
+from infrastructure.filesystem.path_validator import PathValidator
+from infrastructure.transport.lan import LanTransport
+from modules.auth.service import AuthService, load_or_create_token
+from modules.connections.service import ConnectionRegistry, build_pairing
+from modules.files.service import FileService
+from modules.sync.service import SyncService
+
+
+def build_services(settings: Settings, token: str) -> Services:
+    """The composition root: the only place that knows which implementation backs what."""
+    files_service = FileService(
+        PathValidator(settings.project_root, settings.ignored_dirs),
+        LocalFileSystem(),
+        max_file_bytes=settings.max_file_bytes,
+        max_listed_files=settings.max_listed_files,
+    )
+    return Services(
+        settings=settings,
+        auth=AuthService(token),
+        files=files_service,
+        sync=SyncService(files_service),
+        connections=ConnectionRegistry(),
+    )
+
+
+def create_app(settings: Settings, token: str) -> FastAPI:
+    app = FastAPI(title="Tether desktop agent", docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.services = build_services(settings, token)
+    for router in (health.router, files.router, sync.router, web.router):
+        app.include_router(router)
+    web.mount_assets(app, settings.web_dir)
+    return app
+
+
+# --------------------------------------------------------------------------- CLI
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Edit your project from your phone.")
+    parser.add_argument("project", help="Project folder to expose (e.g. your PyCharm project)")
+    parser.add_argument("--port", type=int, help="Port to listen on (default 8765, env TETHER_PORT)")
+    parser.add_argument("--host", help="Interface to listen on (default all, env TETHER_HOST)")
+    parser.add_argument("--new-token", action="store_true", help="Generate a new secret link")
+    return parser.parse_args(argv)
+
+
+def print_qr(url: str) -> None:
+    try:
+        import qrcode
+    except ImportError:
+        print("  (pip install qrcode to get a scannable QR code here)")
+        return
+    qr = qrcode.QRCode(border=1)
+    qr.add_data(url)
+    qr.print_ascii(invert=True)
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    setup_logging()
+
+    project = Path(args.project).expanduser()
+    if not project.is_dir():
+        sys.exit(f"Not a folder: {project}")
+    settings = Settings.from_env(project).with_overrides(host=args.host, port=args.port)
+    if not (settings.web_dir / "index.html").exists():
+        sys.exit(f"Phone frontend missing: {settings.web_dir / 'index.html'}")
+
+    token = load_or_create_token(settings.token_file, rotate=args.new_token)
+    pairing = build_pairing(LanTransport(), settings.port, token)
+
+    print(f"\n  Project : {settings.project_root}")
+    print(f"  Open on your phone (same Wi-Fi):\n  {pairing.url}\n")
+    print_qr(pairing.url)
+    print("\n  Ctrl+C to stop.\n")
+
+    uvicorn.run(create_app(settings, token), host=settings.host, port=settings.port, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()

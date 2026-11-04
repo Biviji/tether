@@ -1,0 +1,38 @@
+"""
+Messages the agent sends to the phone (see packages/protocol/PROTOCOL.md and
+events.schema.json). Built here so their shape is defined in exactly one place.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+Event = dict[str, Any]
+
+
+def opened(path: str, content: str) -> Event:
+    return {"type": "opened", "path": path, "content": content}
+
+
+def ack(path: str, seq: int) -> Event:
+    return {"type": "ack", "path": path, "seq": seq}
+
+
+def external(path: str, content: str) -> Event:
+    """The file changed on the PC, e.g. edited in PyCharm."""
+    return {"type": "external", "path": path, "content": content}
+
+
+def renamed(old: str, new: str) -> Event:
+    return {"type": "renamed", "from": old, "to": new}
+
+
+def pong() -> Event:
+    return {"type": "pong"}
+
+
+def error(message: str, *, code: str = "error", op: str | None = None) -> Event:
+    """`op` is the type of the request that failed, so the phone can match it up."""
+    event: Event = {"type": "error", "code": code, "message": message}
+    if op:
+        event["op"] = op
+    return event
