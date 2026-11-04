@@ -1,4 +1,4 @@
-# Remote IDE (v0.1)
+# Tether (v0.1)
 
 Type code on your phone and it appears live in the file open in PyCharm on your PC.
 Edits you make in PyCharm flow back to the phone.
@@ -12,17 +12,17 @@ files that change on disk; the agent edits those files directly.
 
 ## Run it
 
-```bash
-cd apps/desktop-agent
-python -m venv .venv
-.venv\Scripts\activate          # Windows  (macOS/Linux: source .venv/bin/activate)
-pip install -r requirements.txt
-python agent.py "C:\path\to\your\pycharm\project"
+```powershell
+.\scripts\setup.ps1                              # once: creates .venv and installs dependencies
+.\scripts\dev.ps1 -Project "C:\path\to\project"  # start the agent
 ```
 
 1. The terminal prints a link and a QR code. Scan it with your iPhone camera (phone and PC on the same Wi-Fi).
 2. In Safari: Share → Add to Home Screen, so it opens like an app.
 3. Open the same file in PyCharm and on the phone, then type on the phone.
+
+On the phone you can open, create and rename files (✎), with live sync both ways.
+More options, tests and conventions: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## If it doesn't connect
 - **Windows Firewall:** the first run shows a prompt. Allow Python on *Private* networks.
@@ -31,40 +31,49 @@ python agent.py "C:\path\to\your\pycharm\project"
   "Synchronize external changes when switching to the IDE window or opening an editor tab".
   PyCharm also refreshes on its own within about a second while the file has no unsaved edits in PyCharm.
 
-## Security (v0.1)
-- The link contains a random secret. Without it the agent refuses every request.
-  Run with `--new-token` to invalidate old links.
-- Only files inside the project folder are reachable; `.git`, `.venv`, `node_modules` and similar are excluded.
-- Traffic is plain HTTP on your local network. Don't run it on networks you don't trust (v0.5 fixes this with Tailscale).
+## Security
+The link contains a random secret; without it the agent refuses every request. Only files inside the
+project are reachable, and `.git`, `.venv`, `node_modules` and similar are excluded. Traffic is plain HTTP
+on your local network, so don't run it on networks you don't trust. Details: [docs/security/SECURITY.md](docs/security/SECURITY.md).
 
-## Layout
+## Repository layout
 ```
-remote-ide/
+tether/
 ├── apps/
-│   ├── mobile-web/               # phone editor (served by the agent)
-│   │   ├── index.html            #   markup only
-│   │   ├── css/
-│   │   │   ├── tokens.css        #   design variables: colors, fonts, spacing, light/dark
-│   │   │   ├── base.css          #   reset + plain element styles
-│   │   │   ├── layout.css        #   app shell and views
-│   │   │   └── components.css    #   header, file list, editor, keybar, toast (BEM)
-│   │   └── js/                   #   ES modules
-│   │       ├── main.js           #   entry point: wires modules, routes messages, actions
-│   │       ├── socket.js         #   WebSocket + auto-reconnect
-│   │       ├── sync.js           #   seq/ack bookkeeping, debounced writes
-│   │       ├── editor.js         #   textarea: smart Enter, Tab, keybar, cursor position
-│   │       ├── files.js          #   file list: load, filter, render
-│   │       ├── dialog.js         #   New file / Rename path dialog
-│   │       ├── api.js            #   HTTP calls
-│   │       └── ui.js             #   toast, view switching, small DOM helpers
-│   └── desktop-agent/agent.py    # FastAPI + WebSocket server on your PC
-└── packages/protocol/PROTOCOL.md # message format between phone and agent
+│   ├── desktop-agent/          # Python / FastAPI server on your PC
+│   │   ├── src/
+│   │   │   ├── main.py         #   entry point + composition root
+│   │   │   ├── config.py       #   settings (defaults → env → CLI)
+│   │   │   ├── api/            #   HTTP / WebSocket layer: routers, schemas, dependencies
+│   │   │   ├── modules/        #   business logic: files, sync, auth, connections
+│   │   │   ├── infrastructure/ #   adapters: filesystem, watcher, transport
+│   │   │   └── core/           #   errors, security, logging
+│   │   ├── tests/              #   unit / integration / api
+│   │   ├── pyproject.toml
+│   │   └── requirements.txt
+│   └── mobile-web/             # phone editor: plain ES modules, served by the agent
+│       ├── index.html
+│       ├── src/
+│       │   ├── app/            #   entry point, router, app shell
+│       │   ├── features/       #   explorer, editor, connections
+│       │   ├── shared/         #   components (dialog, toast) and utils
+│       │   ├── services/       #   apiClient, socketClient
+│       │   └── styles/         #   variables (design tokens), globals, index
+│       ├── tests/
+│       └── package.json        #   test scripts only; no build step
+├── packages/protocol/          # the phone ↔ agent contract: PROTOCOL.md, events.schema.json, openapi.yaml
+├── docs/                       # architecture, ADRs, API, security, development
+├── scripts/                    # setup.ps1, dev.ps1
+└── .github/workflows/          # backend and frontend tests
 ```
+
+How the layers depend on each other, and where upcoming features (git, terminal,
+relay) will go: [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md).
 
 ## Roadmap
 | Version | Feature |
 |---|---|
-| v0.1 ✓ | Phone → file in PyCharm, plus PC → phone updates for the open file |
+| v0.1 ✓ | Phone → file in PyCharm, plus PC → phone updates for the open file; create and rename files |
 | v0.2 | Proper two-way merge when both sides edit at once |
 | v0.3 | Git status, diff, commit and push buttons |
 | v0.4 | Run the file and tests, stream output to the phone |

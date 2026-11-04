@@ -1,0 +1,91 @@
+openapi: 3.1.0
+info:
+  title: Tether desktop agent - HTTP API
+  version: 0.1.0
+  description: |
+    HTTP endpoints of apps/desktop-agent. Live editing happens over the WebSocket at
+    /ws?t=<token>; its messages are defined in events.schema.json and PROTOCOL.md.
+servers:
+  - url: http://{pc}:8765
+    variables:
+      pc:
+        default: 192.168.0.2
+        description: LAN address printed by the agent on startup
+
+components:
+  securitySchemes:
+    linkToken:
+      type: apiKey
+      in: query
+      name: t
+      description: Secret from the pairing link. Rotate with `--new-token`.
+  schemas:
+    FileList:
+      type: object
+      required: [root, files]
+      properties:
+        root:
+          type: string
+          description: Project folder name.
+        files:
+          type: array
+          description: Project-relative paths, "/" separated, sorted. Excluded and hidden folders are skipped.
+          items:
+            type: string
+    Health:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+
+paths:
+  /health:
+    get:
+      summary: Liveness check
+      responses:
+        "200":
+          description: Agent is running
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+
+  /api/files:
+    get:
+      summary: List editable files in the project
+      security: [{ linkToken: [] }]
+      responses:
+        "200":
+          description: File list
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileList" }
+        "403":
+          description: Missing or wrong token
+
+  /:
+    get:
+      summary: The phone editor page
+      security: [{ linkToken: [] }]
+      responses:
+        "200":
+          description: apps/mobile-web/index.html
+          content:
+            text/html: {}
+        "403":
+          description: Link expired (wrong token)
+
+  /src/{asset}:
+    get:
+      summary: Scripts and styles of the phone page (no token; no secrets)
+      parameters:
+        - name: asset
+          in: path
+          required: true
+          schema: { type: string }
+          example: app/main.js
+      responses:
+        "200":
+          description: The file, with Cache-Control no-cache
+        "404":
+          description: Not part of apps/mobile-web/src

@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tether/protocol/events.schema.json",
+  "title": "Tether WebSocket messages (v0.1)",
+  "description": "Every frame on /ws is one of these JSON objects. See PROTOCOL.md for the rules around them.",
+  "oneOf": [
+    { "$ref": "#/$defs/PhoneMessage" },
+    { "$ref": "#/$defs/AgentMessage" }
+  ],
+  "$defs": {
+    "Path": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Project-relative, \"/\" separated."
+    },
+    "Seq": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Id of a local edit. Only ever grows within one phone session."
+    },
+
+    "PhoneMessage": {
+      "description": "Phone -> agent.",
+      "oneOf": [
+        { "$ref": "#/$defs/Open" },
+        { "$ref": "#/$defs/Write" },
+        { "$ref": "#/$defs/Rename" },
+        { "$ref": "#/$defs/Close" },
+        { "$ref": "#/$defs/Ping" }
+      ]
+    },
+    "Open": {
+      "type": "object",
+      "required": ["type", "path"],
+      "properties": {
+        "type": { "const": "open" },
+        "path": { "$ref": "#/$defs/Path" },
+        "create": { "type": "boolean", "default": false },
+        "resume": { "type": "boolean", "default": false }
+      }
+    },
+    "Write": {
+      "type": "object",
+      "required": ["type", "path", "content", "seq"],
+      "properties": {
+        "type": { "const": "write" },
+        "path": { "$ref": "#/$defs/Path" },
+        "content": { "type": "string", "description": "Full file text with \"\\n\" line endings." },
+        "seq": { "$ref": "#/$defs/Seq" }
+      }
+    },
+    "Rename": {
+      "type": "object",
+      "required": ["type", "path", "to"],
+      "properties": {
+        "type": { "const": "rename" },
+        "path": { "$ref": "#/$defs/Path" },
+        "to": { "$ref": "#/$defs/Path" }
+      }
+    },
+    "Close": {
+      "type": "object",
+      "required": ["type"],
+      "properties": { "type": { "const": "close" } }
+    },
+    "Ping": {
+      "type": "object",
+      "required": ["type"],
+      "properties": { "type": { "const": "ping" } }
+    },
+
+    "AgentMessage": {
+      "description": "Agent -> phone.",
+      "oneOf": [
+        { "$ref": "#/$defs/Opened" },
+        { "$ref": "#/$defs/Ack" },
+        { "$ref": "#/$defs/External" },
+        { "$ref": "#/$defs/Renamed" },
+        { "$ref": "#/$defs/Error" },
+        { "$ref": "#/$defs/Pong" }
+      ]
+    },
+    "Opened": {
+      "type": "object",
+      "required": ["type", "path", "content"],
+      "properties": {
+        "type": { "const": "opened" },
+        "path": { "$ref": "#/$defs/Path" },
+        "content": { "type": "string" }
+      }
+    },
+    "Ack": {
+      "type": "object",
+      "required": ["type", "path", "seq"],
+      "properties": {
+        "type": { "const": "ack" },
+        "path": { "$ref": "#/$defs/Path" },
+        "seq": { "$ref": "#/$defs/Seq" }
+      }
+    },
+    "External": {
+      "type": "object",
+      "required": ["type", "path", "content"],
+      "properties": {
+        "type": { "const": "external" },
+        "path": { "$ref": "#/$defs/Path" },
+        "content": { "type": "string" }
+      }
+    },
+    "Renamed": {
+      "type": "object",
+      "required": ["type", "from", "to"],
+      "properties": {
+        "type": { "const": "renamed" },
+        "from": { "$ref": "#/$defs/Path" },
+        "to": { "$ref": "#/$defs/Path" }
+      }
+    },
+    "Error": {
+      "type": "object",
+      "required": ["type", "code", "message"],
+      "properties": {
+        "type": { "const": "error" },
+        "code": { "enum": ["invalid", "not_found", "conflict", "unsupported", "error"] },
+        "message": { "type": "string", "description": "Human-readable; shown to the user as-is." },
+        "op": { "enum": ["open", "write", "rename", "close", "ping"], "description": "Type of the request that failed." }
+      }
+    },
+    "Pong": {
+      "type": "object",
+      "required": ["type"],
+      "properties": { "type": { "const": "pong" } }
+    }
+  }
+}
