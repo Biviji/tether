@@ -1,0 +1,25 @@
+name: Frontend tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "apps/mobile-web/**"
+      - ".github/workflows/frontend-tests.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Unit tests
+        run: npm test
+      - name: Syntax, imports and stylesheets
+        run: npm run check

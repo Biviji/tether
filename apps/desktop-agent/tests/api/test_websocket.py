@@ -1,0 +1,94 @@
+"""The sync protocol end to end: real server, real WebSocket client, real files."""
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import time
+import unittest
+
+import websockets
+
+from tests.api.server import LiveServer
+from tests.helpers import TempProjectCase
+
+TOKEN = "test-token"
+
+
+class WebSocketTest(TempProjectCase, unittest.IsolatedAsyncioTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.settings = self.settings.with_overrides(poll_seconds=0.05)
+        self.server = LiveServer(self.settings, TOKEN).__enter__()
+        self.addCleanup(self.server.__exit__)
+
+    async def asyncSetUp(self) -> None:
+        self.ws = await websockets.connect(self.server.ws)
+
+    async def asyncTearDown(self) -> None:
+        await self.ws.close()
+
+    async def send(self, message: dict) -> None:
+        await self.ws.send(json.dumps(message))
+
+    async def recv(self) -> dict:
+        return json.loads(await asyncio.wait_for(self.ws.recv(), timeout=3))
+
+    async def request(self, message: dict) -> dict:
+        await self.send(message)
+        return await self.recv()
+
+    async def test_wrong_token_is_rejected(self) -> None:
+        with self.assertRaises(websockets.exceptions.InvalidStatus):
+            await websockets.connect(f"ws://127.0.0.1:{self.server.port}/ws?t=wrong")
+
+    async def test_edit_round_trip(self) -> None:
+        self.make_file("a.py", b"print(1)\r\n")
+        self.assertEqual(await self.request({"type": "open", "path": "a.py"}),
+                         {"type": "opened", "path": "a.py", "content": "print(1)\n"})
+        self.assertEqual(await self.request({"type": "write", "path": "a.py", "content": "print(2)\n", "seq": 1}),
+                         {"type": "ack", "path": "a.py", "seq": 1})
+        self.assertEqual((self.root / "a.py").read_bytes(), b"print(2)\r\n")
+
+        path = self.root / "a.py"
+        path.write_bytes(b"from_pc\r\n")
+        os.utime(path, (time.time() + 5,) * 2)
+        self.assertEqual(await self.recv(), {"type": "external", "path": "a.py", "content": "from_pc\n"})
+
+    async def test_rename_keeps_message_order(self) -> None:
+        """A write sent just before a rename lands under the old name, then the file moves."""
+        self.make_file("a.py", b"v1")
+        await self.request({"type": "open", "path": "a.py"})
+        await self.send({"type": "write", "path": "a.py", "content": "v2", "seq": 5})
+        await self.send({"type": "rename", "path": "a.py", "to": "src/main.py"})
+
+        self.assertEqual(await self.recv(), {"type": "ack", "path": "a.py", "seq": 5})
+        self.assertEqual(await self.recv(), {"type": "renamed", "from": "a.py", "to": "src/main.py"})
+        self.assertEqual((self.root / "src/main.py").read_text(), "v2")
+        self.assertFalse((self.root / "a.py").exists())
+
+        await self.send({"type": "write", "path": "src/main.py", "content": "stale", "seq": 4})
+        self.assertEqual(await self.request({"type": "ping"}), {"type": "pong"})   # stale write got no ack
+
+    async def test_errors_carry_op_and_code(self) -> None:
+        self.make_file("a.py")
+        self.make_file("b.py")
+        cases = [
+            ({"type": "rename", "path": "a.py", "to": "b.py"}, "rename", "conflict"),
+            ({"type": "rename", "path": "a.py", "to": "../x.py"}, "rename", "invalid"),
+            ({"type": "rename", "path": "a.py", "to": None}, "rename", "invalid"),
+            ({"type": "open", "path": "missing.py"}, "open", "not_found"),
+            ({"type": "write", "path": "a.py", "content": "x", "seq": "1"}, "write", "invalid"),
+        ]
+        for message, op, code in cases:
+            with self.subTest(message=message):
+                reply = await self.request(message)
+                self.assertEqual((reply["type"], reply.get("op"), reply["code"]), ("error", op, code))
+
+    async def test_garbage_does_not_kill_the_connection(self) -> None:
+        await self.ws.send("not json")
+        self.assertEqual((await self.recv())["message"], "Malformed message")
+        self.assertIn("Unknown message type", (await self.request({"type": "nope"}))["message"])
+        await self.ws.send("[1, 2]")
+        self.assertIn("Unknown message type", (await self.recv())["message"])
+        self.assertEqual(await self.request({"type": "ping"}), {"type": "pong"})

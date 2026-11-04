@@ -1,0 +1,32 @@
+name: Backend tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "apps/desktop-agent/**"
+      - "apps/mobile-web/index.html"   # the agent serves it; tests/api checks it loads
+      - "packages/protocol/**"
+      - ".github/workflows/backend-tests.yml"
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]   # Windows: case-insensitive paths, CRLF
+        python: ["3.10", "3.13"]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: apps/desktop-agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: apps/desktop-agent/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -t . -v
