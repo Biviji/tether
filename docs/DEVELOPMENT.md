@@ -21,7 +21,14 @@ only needed to run the frontend checks.
 ```powershell
 .\scripts\dev.ps1                          # serves this repo itself, port 8765
 .\scripts\dev.ps1 -Project D:\code\myproj  # serves another project
+.\scripts\dev.ps1 -NoUpdate                # don't check GitHub first
 ```
+
+Before starting, `dev.ps1` runs `update.ps1`: if the repo is on `main` with no uncommitted
+changes and GitHub has newer commits, it fast-forwards, reinstalls dependencies when
+`requirements.txt` changed, and restarts itself if `dev.ps1` was updated. On a feature
+branch or with local edits it does nothing, so it never touches work in progress.
+Only what's pushed to `main` reaches other computers.
 
 Or by hand, from `apps/desktop-agent`:
 

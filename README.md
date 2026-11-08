@@ -13,9 +13,15 @@ files that change on disk; the agent edits those files directly.
 ## Run it
 
 ```powershell
-.\scripts\setup.ps1                              # once: creates .venv and installs dependencies
+git clone https://github.com/Biviji/tether.git    # once per computer
+cd tether
 .\scripts\dev.ps1 -Project "C:\path\to\project"  # start the agent
 ```
+
+`dev.ps1` updates itself from GitHub on every start (and runs first-time setup if needed),
+so every computer gets new features without reinstalling. It only fast-forwards `main` with
+no local changes; otherwise, or when offline, it warns and starts the version you have.
+Skip the check with `-NoUpdate`, or update without starting with `.\scripts\update.ps1`.
 
 1. The terminal prints a link and a QR code. Scan it with your iPhone camera (phone and PC on the same Wi-Fi).
 2. In Safari: Share → Add to Home Screen, so it opens like an app.
@@ -63,7 +69,7 @@ tether/
 │       └── package.json        #   test scripts only; no build step
 ├── packages/protocol/          # the phone ↔ agent contract: PROTOCOL.md, events.schema.json, openapi.yaml
 ├── docs/                       # architecture, ADRs, API, security, development
-├── scripts/                    # setup.ps1, dev.ps1
+├── scripts/                    # setup.ps1, dev.ps1, update.ps1
 └── .github/workflows/          # backend and frontend tests
 ```
 
