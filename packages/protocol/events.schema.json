@@ -25,6 +25,7 @@
         { "$ref": "#/$defs/Open" },
         { "$ref": "#/$defs/Write" },
         { "$ref": "#/$defs/Rename" },
+        { "$ref": "#/$defs/Delete" },
         { "$ref": "#/$defs/Close" },
         { "$ref": "#/$defs/Ping" }
       ]
@@ -58,6 +59,14 @@
         "to": { "$ref": "#/$defs/Path" }
       }
     },
+    "Delete": {
+      "type": "object",
+      "required": ["type", "path"],
+      "properties": {
+        "type": { "const": "delete" },
+        "path": { "$ref": "#/$defs/Path" }
+      }
+    },
     "Close": {
       "type": "object",
       "required": ["type"],
@@ -76,6 +85,7 @@
         { "$ref": "#/$defs/Ack" },
         { "$ref": "#/$defs/External" },
         { "$ref": "#/$defs/Renamed" },
+        { "$ref": "#/$defs/Deleted" },
         { "$ref": "#/$defs/Error" },
         { "$ref": "#/$defs/Pong" }
       ]
@@ -116,6 +126,14 @@
         "to": { "$ref": "#/$defs/Path" }
       }
     },
+    "Deleted": {
+      "type": "object",
+      "required": ["type", "path"],
+      "properties": {
+        "type": { "const": "deleted" },
+        "path": { "$ref": "#/$defs/Path" }
+      }
+    },
     "Error": {
       "type": "object",
       "required": ["type", "code", "message"],
@@ -123,7 +141,7 @@
         "type": { "const": "error" },
         "code": { "enum": ["invalid", "not_found", "conflict", "unsupported", "error"] },
         "message": { "type": "string", "description": "Human-readable; shown to the user as-is." },
-        "op": { "enum": ["open", "write", "rename", "close", "ping"], "description": "Type of the request that failed." }
+        "op": { "enum": ["open", "write", "rename", "delete", "close", "ping"], "description": "Type of the request that failed." }
       }
     },
     "Pong": {

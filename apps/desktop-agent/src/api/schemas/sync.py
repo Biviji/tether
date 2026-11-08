@@ -30,6 +30,11 @@ class RenameMessage(BaseModel):
     to: StrictStr
 
 
+class DeleteMessage(BaseModel):
+    type: Literal["delete"]
+    path: StrictStr
+
+
 class CloseMessage(BaseModel):
     type: Literal["close"]
 
@@ -39,9 +44,9 @@ class PingMessage(BaseModel):
 
 
 ClientMessage = Annotated[
-    Union[OpenMessage, WriteMessage, RenameMessage, CloseMessage, PingMessage],
+    Union[OpenMessage, WriteMessage, RenameMessage, DeleteMessage, CloseMessage, PingMessage],
     Field(discriminator="type"),
 ]
-MESSAGE_TYPES = frozenset({"open", "write", "rename", "close", "ping"})
+MESSAGE_TYPES = frozenset({"open", "write", "rename", "delete", "close", "ping"})
 
 client_message = TypeAdapter(ClientMessage)

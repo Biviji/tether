@@ -57,3 +57,6 @@ class LocalFileSystem:
     def move(self, src: Path, dst: Path) -> None:
         dst.parent.mkdir(parents=True, exist_ok=True)
         src.rename(dst)
+
+    def delete(self, path: Path) -> None:
+        path.unlink()

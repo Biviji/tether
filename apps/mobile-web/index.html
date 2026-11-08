@@ -45,6 +45,7 @@
           <span class="app-header__subtitle" id="file-dir"></span>
         </div>
         <button type="button" class="btn--icon" data-action="rename-current" aria-label="Rename this file">✎</button>
+        <button type="button" class="btn--icon" data-action="delete-current" aria-label="Delete this file">🗑</button>
         <span class="pill" data-conn>…</span>
       </header>
 
@@ -91,6 +92,19 @@
       <div class="dialog__actions">
         <button type="button" data-action="dialog-cancel">Cancel</button>
         <button type="submit" class="btn--primary" id="path-dialog-submit">Create</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===== Confirm dialog (Delete), driven by shared/components/ConfirmDialog.js ===== -->
+  <dialog class="dialog" id="confirm-dialog" aria-labelledby="confirm-dialog-title"
+          aria-describedby="confirm-dialog-message">
+    <form class="dialog__form" id="confirm-dialog-form">
+      <h2 class="dialog__title" id="confirm-dialog-title">Delete file?</h2>
+      <p class="dialog__message" id="confirm-dialog-message"></p>
+      <div class="dialog__actions">
+        <button type="button" id="confirm-dialog-cancel" data-action="confirm-cancel">Cancel</button>
+        <button type="submit" class="btn--danger" id="confirm-dialog-submit">Delete</button>
       </div>
     </form>
   </dialog>

@@ -1,5 +1,5 @@
 """
-Project file operations: list, read, write, create, rename.
+Project file operations: list, read, write, create, rename, delete.
 
 Rules that live here:
 - every path is validated (PathValidator) before touching the disk
@@ -107,3 +107,17 @@ class FileService:
             self._crlf[new] = self._crlf.pop(old)
         log.info("renamed %s -> %s", old, new)
         return new
+
+    def delete(self, rel: str) -> str:
+        """Delete a file (never a folder) inside the project. Returns its relative path."""
+        path = self._paths.resolve(rel)
+        if not self._fs.is_file(path):
+            raise FileMissingError()
+        try:
+            self._fs.delete(path)
+        except FileNotFoundError:
+            raise FileMissingError() from None
+        rel = self._paths.relative(path)
+        self._crlf.pop(rel, None)
+        log.info("deleted %s", rel)
+        return rel

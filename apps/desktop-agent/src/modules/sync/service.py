@@ -43,6 +43,9 @@ class SyncService:
         if old in self._known:
             self._known[new] = self._known.pop(old)
 
+    def forget(self, rel: str) -> None:
+        self._known.pop(rel, None)
+
 
 class SyncSession:
     def __init__(self, service: SyncService):
@@ -86,6 +89,14 @@ class SyncSession:
         if self.open_path == path:
             self.open_path, self._open_mtime = new, self._files.mtime_ns(new)
         return events.renamed(path, new)
+
+    def delete(self, path: str) -> Event:
+        self._files.delete(path)
+        self._sync.forget(path)
+        self._last_seq.pop(path, None)
+        if self.open_path == path:
+            self.close()                        # nothing left to watch
+        return events.deleted(path)
 
     # --------------------------------------------------------------- watching
     def check_external(self) -> Event | None:

@@ -21,7 +21,7 @@ files that change on disk; the agent edits those files directly.
 2. In Safari: Share → Add to Home Screen, so it opens like an app.
 3. Open the same file in PyCharm and on the phone, then type on the phone.
 
-On the phone you can open, create and rename files (✎), with live sync both ways.
+On the phone you can open, create, rename (✎) and delete (🗑) files, with live sync both ways.
 More options, tests and conventions: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## If it doesn't connect
@@ -73,7 +73,7 @@ relay) will go: [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTU
 ## Roadmap
 | Version | Feature |
 |---|---|
-| v0.1 ✓ | Phone → file in PyCharm, plus PC → phone updates for the open file; create and rename files |
+| v0.1 ✓ | Phone → file in PyCharm, plus PC → phone updates for the open file; create, rename and delete files |
 | v0.2 | Proper two-way merge when both sides edit at once |
 | v0.3 | Git status, diff, commit and push buttons |
 | v0.4 | Run the file and tests, stream output to the phone |

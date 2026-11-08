@@ -7,6 +7,14 @@
   font-weight: 600;
 }
 
+/* Destructive confirm, e.g. Delete */
+.btn--danger {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+
 /* Square icon button, e.g. ⟳ and ✎ */
 .btn--icon {
   min-width: var(--tap-size);

@@ -70,6 +70,17 @@ class WebSocketTest(TempProjectCase, unittest.IsolatedAsyncioTestCase):
         await self.send({"type": "write", "path": "src/main.py", "content": "stale", "seq": 4})
         self.assertEqual(await self.request({"type": "ping"}), {"type": "pong"})   # stale write got no ack
 
+    async def test_delete_keeps_message_order(self) -> None:
+        """A write sent just before a delete is saved first; then the file is gone."""
+        self.make_file("a.py", b"v1")
+        await self.request({"type": "open", "path": "a.py"})
+        await self.send({"type": "write", "path": "a.py", "content": "v2", "seq": 1})
+        await self.send({"type": "delete", "path": "a.py"})
+
+        self.assertEqual(await self.recv(), {"type": "ack", "path": "a.py", "seq": 1})
+        self.assertEqual(await self.recv(), {"type": "deleted", "path": "a.py"})
+        self.assertFalse((self.root / "a.py").exists())
+
     async def test_errors_carry_op_and_code(self) -> None:
         self.make_file("a.py")
         self.make_file("b.py")
@@ -77,6 +88,8 @@ class WebSocketTest(TempProjectCase, unittest.IsolatedAsyncioTestCase):
             ({"type": "rename", "path": "a.py", "to": "b.py"}, "rename", "conflict"),
             ({"type": "rename", "path": "a.py", "to": "../x.py"}, "rename", "invalid"),
             ({"type": "rename", "path": "a.py", "to": None}, "rename", "invalid"),
+            ({"type": "delete", "path": "missing.py"}, "delete", "not_found"),
+            ({"type": "delete", "path": "../x.py"}, "delete", "invalid"),
             ({"type": "open", "path": "missing.py"}, "open", "not_found"),
             ({"type": "write", "path": "a.py", "content": "x", "seq": "1"}, "write", "invalid"),
         ]

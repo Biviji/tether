@@ -18,7 +18,7 @@ closest entry here.
 | `api/schemas/file.py` | `FileListResponse` |
 | `api/schemas/sync.py` | Pydantic models for every phone → agent message |
 | **modules/** | |
-| `modules/files/` | `FileService`: list, read, write, create, rename; size/binary/UTF-8 rules; CRLF preservation |
+| `modules/files/` | `FileService`: list, read, write, create, rename, delete; size/binary/UTF-8 rules; CRLF preservation |
 | `modules/sync/` | `SyncService` (what each phone has) and `SyncSession` (open file, seq ordering, PC-change detection); `events.py` builds agent → phone messages |
 | `modules/auth/` | Token file (load, create, rotate) and `AuthService.is_authorized` |
 | `modules/connections/` | Pairing URL for a `Transport`; registry of connected phones |
@@ -37,19 +37,20 @@ closest entry here.
 
 | Path | Responsibility |
 |---|---|
-| `app/main.js` | Entry point: creates services, wires features, routes agent messages and `[data-action]` clicks; open/create/rename flows |
+| `app/main.js` | Entry point: creates services, wires features, routes agent messages and `[data-action]` clicks; open/create/rename/delete flows |
 | `app/router.js` | `showView()` between the files and editor screens |
 | `app/layout.css` | App shell, views, shared header and toolbar |
 | `features/explorer/explorer.js` | `loadFiles()`: fetch, store, render |
 | `features/explorer/api.js` | `fetchFiles()` |
-| `features/explorer/store.js` | File list state: search, add, replace after rename |
-| `features/explorer/components/FileList.*` | Rows with open and ✎ rename buttons |
-| `features/editor/store.js` | Sync state of the open file (seq / sentSeq / ackedSeq), debounced writes, holding writes during a rename |
+| `features/explorer/store.js` | File list state: search, add, replace after rename, remove after delete |
+| `features/explorer/components/FileList.*` | Rows with open, ✎ rename and 🗑 delete buttons |
+| `features/editor/store.js` | Sync state of the open file (seq / sentSeq / ackedSeq), debounced writes, holding writes during a rename or delete |
 | `features/editor/components/CodeEditor.*` | Textarea: smart Enter, Tab/outdent, smart quotes; exports editing commands |
 | `features/editor/components/Keybar.*` | Extra coding keys above the keyboard |
 | `features/editor/components/StatusBar.*` | Cursor position and sync status text |
 | `features/connections/components/ConnectionStatus.*` | "PC connected / offline" pill |
 | `shared/components/PathDialog.*` | Path prompt for New file and Rename, with inline validation |
+| `shared/components/ConfirmDialog.js` | Yes/no dialog for Delete (reuses the `.dialog` styles) |
 | `shared/components/Toast.*`, `Notice.*` | Status messages; full-page notice |
 | `shared/utils/dom.js` | `$`, `el` |
 | `shared/utils/paths.js` | Pure path helpers (tested in `tests/paths.test.js`) |

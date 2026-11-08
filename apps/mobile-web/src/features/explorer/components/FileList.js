@@ -1,5 +1,5 @@
 /**
- * The searchable file list. Each row: [name + folder (opens the file)] [✎ rename].
+ * The searchable file list. Each row: [name + folder (opens the file)] [✎ rename] [🗑 delete].
  * Clicks are handled by the delegated [data-action] handler in app/main.js.
  */
 import { searchFiles } from "../store.js";
@@ -30,8 +30,12 @@ function fileItem(path) {
   rename.textContent = "✎";
   rename.setAttribute("aria-label", `Rename ${name}`);
 
+  const remove = actionButton("btn--icon btn--ghost file-list__delete", "delete", path);
+  remove.textContent = "🗑";
+  remove.setAttribute("aria-label", `Delete ${name}`);
+
   const li = el("li", "file-list__item");
-  li.append(open, rename);
+  li.append(open, rename, remove);
   return li;
 }
 

@@ -24,6 +24,7 @@ Unknown extra fields are ignored, so either side can add optional fields without
 | `write` | `path`, `content`, `seq` | Full file contents. `seq` is an integer that must increase; older writes are ignored. |
 | `close` | | Stop watching the open file. |
 | `rename` | `path`, `to` | Rename or move a file. `to` may change the folder; missing folders are created. Fails if `to` already exists. |
+| `delete` | `path` | Delete a file (not a folder). If it was the open file, the agent stops watching it. |
 | `ping` | | Keep-alive. |
 
 ### Agent → phone
@@ -33,6 +34,7 @@ Unknown extra fields are ignored, so either side can add optional fields without
 | `ack` | `path`, `seq` | That write is on disk. |
 | `external` | `path`, `content` | The file changed on the PC (e.g. edited in PyCharm). |
 | `renamed` | `from`, `to` | The rename is done. If `from` was the open file, the agent now watches `to`. |
+| `deleted` | `path` | The file is gone. |
 | `error` | `code`, `message`, `op?` | Something failed. `message` is for people; `code` is for code; `op` is the `type` of the request that failed. |
 | `pong` | | Reply to `ping`. |
 
@@ -48,6 +50,8 @@ Error codes: `invalid` (bad path or message), `not_found`, `conflict` (e.g. the 
 - Renaming the open file: the phone first sends any pending `write` under the old name, then `rename`,
   and holds new writes until `renamed` (or an `error` with `op: "rename"`) arrives. Because of the
   ordering rule, a write can never recreate the old file. `seq` carries over to the new name.
+- Deleting the open file works the same way: the phone holds writes until `deleted` (or an `error`
+  with `op: "delete"`) arrives, so a late write can't bring the file back.
 
 ## HTTP
 

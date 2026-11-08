@@ -26,6 +26,10 @@ def renamed(old: str, new: str) -> Event:
     return {"type": "renamed", "from": old, "to": new}
 
 
+def deleted(path: str) -> Event:
+    return {"type": "deleted", "path": path}
+
+
 def pong() -> Event:
     return {"type": "pong"}
 

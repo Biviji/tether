@@ -9,8 +9,8 @@
  *
  * seq > ackedSeq means the phone has edits the PC hasn't saved yet.
  *
- * While a rename of the open file is in flight, writes are held back: a write
- * sent with the old name after the rename would recreate the old file.
+ * While a rename or delete of the open file is in flight, writes are held back:
+ * a write sent with the old name afterwards would recreate the old file.
  */
 
 const WRITE_DELAY_MS = 150; // typing pause before we send to the PC

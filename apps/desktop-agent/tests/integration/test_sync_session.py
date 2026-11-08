@@ -72,3 +72,14 @@ class SyncSessionTest(TempProjectCase):
 
         self.touch_later("src/b.py", b"from pc")
         self.assertEqual(self.session.check_external()["content"], "from pc")
+
+    def test_deleting_the_open_file_stops_watching(self) -> None:
+        self.make_file("a.py", b"v1")
+        self.session.open("a.py")
+        self.session.write("a.py", "v2", 5)
+
+        self.assertEqual(self.session.delete("a.py"), {"type": "deleted", "path": "a.py"})
+        self.assertFalse((self.root / "a.py").exists())
+        self.assertIsNone(self.session.open_path)
+        self.touch_later("a.py", b"recreated on pc")
+        self.assertIsNone(self.session.check_external())

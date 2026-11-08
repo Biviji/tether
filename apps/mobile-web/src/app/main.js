@@ -7,7 +7,7 @@
  *                                            │──▶ features/connections (status pill)
  *                                            └──▶ shared/components (dialog, toast)
  *
- * Features don't import each other; cross-feature flows (open, create, rename)
+ * Features don't import each other; cross-feature flows (open, create, rename, delete)
  * live here. Protocol: packages/protocol/PROTOCOL.md
  */
 import { showView } from "./router.js";
@@ -15,7 +15,7 @@ import { createApiClient } from "../services/apiClient.js";
 import { createSocket } from "../services/socketClient.js";
 
 import { loadFiles, renderFileList } from "../features/explorer/explorer.js";
-import { addFile, hasFile, replaceFile } from "../features/explorer/store.js";
+import { addFile, hasFile, removeFile, replaceFile } from "../features/explorer/store.js";
 import { initEditor, getText, clearText, replaceText } from "../features/editor/components/CodeEditor.js";
 import { initKeybar } from "../features/editor/components/Keybar.js";
 import { renderSyncStatus } from "../features/editor/components/StatusBar.js";
@@ -27,6 +27,7 @@ import {
 import { renderConnectionStatus } from "../features/connections/components/ConnectionStatus.js";
 
 import { askForPath, cancelPathDialog } from "../shared/components/PathDialog.js";
+import { askToConfirm, cancelConfirmDialog } from "../shared/components/ConfirmDialog.js";
 import { toast } from "../shared/components/Toast.js";
 import { showNotice } from "../shared/components/Notice.js";
 import { $ } from "../shared/utils/dom.js";
@@ -47,6 +48,7 @@ function start() {
 
   const api = createApiClient(TOKEN);
   let pendingRename = null; // { from, to } until the PC answers "renamed" or "error"
+  let pendingDelete = null; // path, until the PC answers "deleted" or "error"
   let lastDir = "";         // folder of the last opened file, the default for "New"
 
   const socket = createSocket(TOKEN, {
@@ -65,6 +67,11 @@ function start() {
         pendingRename = null;
         releaseWrites();
         toast("Connection dropped during rename. Refresh to check the result.", true);
+      }
+      if (pendingDelete) {
+        pendingDelete = null;
+        releaseWrites();
+        toast("Connection dropped during delete. Refresh to check the result.", true);
       }
       renderConnectionStatus("offline", "bad");
       notifySyncChange();
@@ -106,9 +113,17 @@ function start() {
         finishRename(msg.from, msg.to);
         break;
 
+      case "deleted":
+        finishDelete(msg.path);
+        break;
+
       case "error":
         if (msg.op === "rename" && pendingRename) {
           pendingRename = null;
+          releaseWrites();
+        }
+        if (msg.op === "delete" && pendingDelete) {
+          pendingDelete = null;
           releaseWrites();
         }
         toast(msg.message, true);
@@ -143,7 +158,7 @@ function start() {
   }
 
   async function renameFile(path) {
-    if (pendingRename) return;
+    if (pendingRename || pendingDelete) return;
     if (!socket.ready) {
       toast("Not connected to your PC", true);
       return;
@@ -185,6 +200,42 @@ function start() {
     toast(`Renamed to ${baseName(to)}`);
   }
 
+  async function deleteFile(path) {
+    if (pendingRename || pendingDelete) return;
+    if (!socket.ready) {
+      toast("Not connected to your PC", true);
+      return;
+    }
+
+    const ok = await askToConfirm({
+      title: "Delete file?",
+      message: `${path} will be deleted from your PC. This can't be undone.`,
+      confirmLabel: "Delete",
+    });
+    if (!ok) return;
+
+    if (path === currentPath()) holdWrites(); // no write may recreate it after the delete
+    pendingDelete = path;
+    if (!socket.send({ type: "delete", path })) {
+      pendingDelete = null;
+      releaseWrites();
+      toast("Not connected to your PC", true);
+    }
+  }
+
+  function finishDelete(path) {
+    const wasOpen = path === currentPath();
+    pendingDelete = null;
+    removeFile(path);
+    if (wasOpen) {
+      endSession();   // first, so releasing writes sends nothing
+      showView("files");
+    }
+    releaseWrites();
+    renderFileList();
+    toast(`Deleted ${baseName(path)}`);
+  }
+
   function closeFile() {
     flushNow();
     socket.send({ type: "close" });
@@ -197,10 +248,13 @@ function start() {
     open: (el) => openFile(el.dataset.path),
     rename: (el) => renameFile(el.dataset.path),
     "rename-current": () => currentPath() && renameFile(currentPath()),
+    delete: (el) => deleteFile(el.dataset.path),
+    "delete-current": () => currentPath() && deleteFile(currentPath()),
     refresh: () => loadFiles(api),
     new: createFile,
     back: closeFile,
     "dialog-cancel": cancelPathDialog,
+    "confirm-cancel": cancelConfirmDialog,
   };
 
   // One delegated click handler for every [data-action] element.

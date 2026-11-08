@@ -2,7 +2,7 @@
 The live-sync WebSocket. One connection = one phone = one SyncSession.
 
 Messages are handled strictly in the order they arrive. The phone relies on this:
-it sends pending writes before a rename, so they land under the old name.
+it sends pending writes before a rename or delete, so they land first.
 """
 from __future__ import annotations
 
@@ -14,7 +14,8 @@ from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
 from api.dependencies import Services, get_services
 from api.schemas.sync import (
-    MESSAGE_TYPES, CloseMessage, OpenMessage, PingMessage, RenameMessage, WriteMessage, client_message,
+    MESSAGE_TYPES, CloseMessage, DeleteMessage, OpenMessage, PingMessage, RenameMessage, WriteMessage,
+    client_message,
 )
 from core.errors import AppError
 from core.logging import get_logger
@@ -95,6 +96,8 @@ def dispatch(session: SyncSession, message: object) -> Event | None:
             return session.write(path, content, seq)
         case RenameMessage(path=path, to=to):
             return session.rename(path, to)
+        case DeleteMessage(path=path):
+            return session.delete(path)
         case CloseMessage():
             session.close()
             return None

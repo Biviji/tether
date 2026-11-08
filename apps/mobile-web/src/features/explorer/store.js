@@ -1,6 +1,6 @@
 /**
  * The project's file list as the phone knows it. No DOM here; components read
- * from it and the app updates it after creates and renames.
+ * from it and the app updates it after creates, renames and deletes.
  */
 
 let files = [];
@@ -25,6 +25,11 @@ export function addFile(path) {
 export function replaceFile(from, to) {
   files = files.filter((path) => path !== from);
   addFile(to);
+}
+
+/** Drop a path after a delete confirmed by the PC. */
+export function removeFile(path) {
+  files = files.filter((p) => p !== path);
 }
 
 /** Paths containing `query` (case-insensitive), at most `limit` of them. */

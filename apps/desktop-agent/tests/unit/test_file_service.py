@@ -109,3 +109,28 @@ class RenameTest(TempProjectCase):
             files.rename("a.py", ".git/a.py")
         self.assertEqual((self.root / "a.py").read_bytes(), b"a")
         self.assertEqual((self.root / "b.py").read_bytes(), b"b")
+
+
+class DeleteTest(TempProjectCase):
+    def test_deletes_the_file_only(self) -> None:
+        self.make_file("pkg/a.py", b"x")
+        self.make_file("pkg/b.py", b"y")
+        self.assertEqual(self.file_service().delete("pkg/a.py"), "pkg/a.py")
+        self.assertFalse((self.root / "pkg/a.py").exists())
+        self.assertTrue((self.root / "pkg/b.py").exists())
+
+    def test_refusals(self) -> None:
+        self.make_file("pkg/a.py", b"a")
+        self.make_file(".git/config", b"c")
+        files = self.file_service()
+
+        with self.assertRaises(FileMissingError):
+            files.delete("missing.py")
+        with self.assertRaises(FileMissingError):
+            files.delete("pkg")                     # folders are never deleted
+        with self.assertRaises(ValidationError):
+            files.delete("../escape.py")
+        with self.assertRaises(ValidationError):
+            files.delete(".git/config")
+        self.assertTrue((self.root / "pkg/a.py").exists())
+        self.assertTrue((self.root / ".git/config").exists())

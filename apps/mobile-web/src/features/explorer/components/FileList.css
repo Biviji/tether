@@ -34,7 +34,7 @@
   font-size: var(--font-size-small);
 }
 
-.file-list__rename {
+.file-list__delete {
   margin-right: var(--space-2);
 }
 
