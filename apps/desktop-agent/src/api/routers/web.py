@@ -3,11 +3,12 @@ Serves the phone frontend.
 
 Two frontends exist while apps/web catches up with apps/mobile-web (ADR 0002):
 
-- export (default): the static export of apps/web (`npm run build` -> apps/web/out).
+- app (`--web-ui app`): the static export of apps/web (`npm run build` -> apps/web/out).
   The page itself needs the token; everything else in the folder (hashed JS, CSS, fonts,
   images) holds no secrets and is served without it. A path that isn't a file but looks
   like a page falls back to index.html, so client-side views survive a reload.
-- legacy (`--legacy-web`): apps/mobile-web as source files: index.html plus /src.
+- legacy (the default until apps/web reaches parity): apps/mobile-web as source files,
+  index.html plus /src.
 """
 from __future__ import annotations
 
@@ -105,4 +106,4 @@ def frontend_missing(settings: Settings) -> str | None:
         return f"Phone frontend missing: {page}"
     return (f"Phone app not built yet: {page} is missing.\n"
             f"  Build it once with:  cd {Path('apps', 'web')} && npm ci && npm run build\n"
-            f"  (or start with --legacy-web to use the old phone page)")
+            f"  (or start without --web-ui app to use the old phone page)")

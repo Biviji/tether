@@ -38,11 +38,11 @@ class HttpCase(TempProjectCase):
         super().setUp()
         self.make_file("main.py", b"print(1)")
         if self.legacy:
-            self.settings = self.settings.with_overrides(legacy_web=True)
+            self.settings = self.settings.with_overrides(web_ui="legacy")
         else:
             web = make_export()
             self.addCleanup(shutil.rmtree, web, ignore_errors=True)
-            self.settings = self.settings.with_overrides(web_dir=web)
+            self.settings = self.settings.with_overrides(web_ui="app", web_dir=web)
         self.server = LiveServer(self.settings, TOKEN).__enter__()
         self.addCleanup(self.server.__exit__)
 
