@@ -1,9 +1,13 @@
 # Development
 
-## First-time setup (Windows, PowerShell)
+## First-time setup
 
 ```powershell
-.\scripts\setup.ps1          # creates .venv at the repo root and installs the agent's dependencies
+.\scripts\setup.ps1          # Windows (PowerShell): creates .venv at the repo root, installs the agent's dependencies
+```
+
+```bash
+./scripts/setup.sh           # macOS and Linux (also works in Git Bash on Windows)
 ```
 
 Or by hand:
@@ -24,7 +28,13 @@ only needed to run the frontend checks.
 .\scripts\dev.ps1 -NoUpdate                # don't check GitHub first
 ```
 
-Before starting, `dev.ps1` runs `update.ps1`: if the repo is on `main` with no uncommitted
+```bash
+./scripts/dev.sh                           # macOS and Linux: same options as dev.ps1
+./scripts/dev.sh ~/code/myproj --port 9000
+./scripts/dev.sh --no-update --new-token
+```
+
+Before starting, `dev.ps1` runs `update.ps1` (`dev.sh` runs `update.sh`): if the repo is on `main` with no uncommitted
 changes and GitHub has newer commits, it fast-forwards, reinstalls dependencies when
 `requirements.txt` changed, and restarts itself if `dev.ps1` was updated. On a feature
 branch or with local edits it does nothing, so it never touches work in progress.
@@ -68,10 +78,13 @@ CI runs both on every push and pull request (`.github/workflows/`).
 - **Where code goes:** see `docs/architecture/ARCHITECTURE.md` (layers and rules)
   and `COMPONENTS.md` (file by file).
 - **Protocol changes** start in `packages/protocol/`, then the agent's
-  `api/schemas` + `modules/sync/events.py`, then the phone.
+  `api/schemas` + `modules/sync/events.py`, then the phone. Bump the protocol
+  version (`PROTOCOL_VERSION` in `modules/sync/events.py`) and add a row to the
+  Versions table in `PROTOCOL.md`.
 - **Errors** the user should see are `AppError` subclasses with a clear message.
 - **CSS:** BEM class names (`block__element--modifier`), values only from
   `styles/variables.css`, one CSS file per component, listed in `styles/index.css`.
 - **Commits:** one idea per commit, `type(scope): summary`
   (`feat`, `fix`, `refactor`, `docs`, `test`, `ci`), body explains why.
-- **Decisions** that shape the structure get an ADR in `docs/adr/`.
+- **Decisions** that shape the structure get a numbered ADR in `docs/adr/`.
+- **Branches:** `main` always works. Build on `feat/<phase>-<topic>` and merge when the step is done.
