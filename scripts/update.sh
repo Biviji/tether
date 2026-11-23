@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Brings this copy of Tether up to date with GitHub: fast-forwards main and
-# reinstalls the agent's dependencies if requirements.txt changed.
+# Brings this copy of Tether up to date with GitHub: fast-forwards main,
+# reinstalls the agent's dependencies if requirements.txt changed, and rebuilds
+# the phone app if apps/web changed and it was built before.
 #
 # Safe to run any time; dev.sh runs it on every start. It never overwrites work:
 # it only updates when the repo is on `main` with no uncommitted changes, and only
@@ -56,5 +57,11 @@ if [[ "$old_requirements" != "$new_requirements" && -x "$python" ]]; then
     echo "Dependencies changed, installing..."
     "$python" -m pip install --quiet -r "$requirements" \
         || echo "WARNING: pip install failed; run ./scripts/setup.sh by hand." >&2
+fi
+
+if ! git_ diff --quiet "$local_rev" HEAD -- apps/web && [[ -d "$repo/apps/web/out" ]] && command -v npm >/dev/null 2>&1; then
+    echo "The phone app changed, rebuilding..."
+    (cd "$repo/apps/web" && npm ci --no-audit --no-fund --silent && npm run build --silent) \
+        || echo "WARNING: rebuilding apps/web failed; run ./scripts/setup.sh by hand." >&2
 fi
 exit 0
