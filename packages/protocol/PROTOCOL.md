@@ -1,4 +1,4 @@
-# Phone ↔ agent protocol (v0.1)
+# Phone ↔ agent protocol (v0.2)
 
 The contract between `apps/mobile-web` and `apps/desktop-agent`. Both sides must follow it, and
 changing it means updating both. It's written down three ways:
@@ -17,6 +17,10 @@ One WebSocket at `/ws?t=<token>`. A wrong token is refused before the handshake 
 Each frame is one JSON object with a `type`. Paths are always relative to the project root and use `/`.
 Unknown extra fields are ignored, so either side can add optional fields without breaking the other.
 
+The first frame on every connection is `hello` from the agent, sent right after the handshake
+and before any reply. The phone can use it to check the protocol version, show which agent and
+project it is connected to, and know that a reconnect has completed.
+
 ### Phone → agent
 | type | fields | meaning |
 |---|---|---|
@@ -30,6 +34,7 @@ Unknown extra fields are ignored, so either side can add optional fields without
 ### Agent → phone
 | type | fields | meaning |
 |---|---|---|
+| `hello` | `protocol`, `agent`, `root` | Always the first frame. `protocol` is this document's version (`"0.2"`), `agent` the agent's version, `root` the project folder name. |
 | `opened` | `path`, `content` | Current file contents. |
 | `ack` | `path`, `seq` | That write is on disk. |
 | `external` | `path`, `content` | The file changed on the PC (e.g. edited in PyCharm). |
@@ -40,6 +45,17 @@ Unknown extra fields are ignored, so either side can add optional fields without
 
 Error codes: `invalid` (bad path or message), `not_found`, `conflict` (e.g. the name is taken),
 `unsupported` (binary, non-UTF-8 or too large), `error` (anything else, e.g. a locked file).
+
+### Versions
+`protocol` is `"<major>.<minor>"`. A minor bump only adds optional fields or new message types, so
+a phone that knows `0.2` keeps working with a `0.3` agent; it should ignore message types it doesn't know.
+A major bump is a breaking change: the phone should tell the user to update instead of guessing.
+An agent that sends no `hello` speaks v0.1.
+
+| Version | Change |
+|---|---|
+| 0.1 | First version: open, write, rename, delete, external changes. |
+| 0.2 | `hello` is sent first on every connection. |
 
 ### Rules
 - Full-content writes, debounced on the phone (150 ms). Simple and safe for source files under 1 MB;
