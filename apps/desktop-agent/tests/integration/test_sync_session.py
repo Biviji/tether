@@ -21,6 +21,10 @@ class SyncSessionTest(TempProjectCase):
         future = time.time() + 5
         os.utime(path, (future, future))
 
+    def test_hello_names_the_protocol_agent_and_project(self) -> None:
+        self.assertEqual(self.session.hello(),
+                         {"type": "hello", "protocol": "0.2", "agent": "test", "root": self.root.name})
+
     def test_open_create_write_and_ack(self) -> None:
         opened = self.session.open("new/file.py", create=True)
         self.assertEqual(opened, {"type": "opened", "path": "new/file.py", "content": ""})

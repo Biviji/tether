@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from config import Settings
+import re
+
+from config import AGENT_DIR, AGENT_VERSION, Settings
 from modules.auth.service import AuthService, load_or_create_token
 from modules.connections.service import ConnectionRegistry, build_pairing
 from tests.helpers import TempProjectCase
@@ -15,6 +17,10 @@ class SettingsTest(TempProjectCase):
 
         settings = settings.with_overrides(port=9100, host=None)   # None = flag not given
         self.assertEqual((settings.port, settings.host), (9100, "127.0.0.1"))
+
+    def test_agent_version_matches_pyproject(self) -> None:
+        pyproject = (AGENT_DIR / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertEqual(re.search(r'^version = "([^"]+)"', pyproject, re.M).group(1), AGENT_VERSION)
 
     def test_defaults_without_env(self) -> None:
         settings = Settings.from_env(self.root, {})

@@ -9,10 +9,13 @@ import unittest
 
 import websockets
 
+from config import AGENT_DIR, AGENT_VERSION
+from modules.sync.events import PROTOCOL_VERSION
 from tests.api.server import LiveServer
 from tests.helpers import TempProjectCase
 
 TOKEN = "test-token"
+PROTOCOL_DIR = AGENT_DIR.parent.parent / "packages" / "protocol"
 
 
 class WebSocketTest(TempProjectCase, unittest.IsolatedAsyncioTestCase):
@@ -38,6 +41,21 @@ class WebSocketTest(TempProjectCase, unittest.IsolatedAsyncioTestCase):
     async def request(self, message: dict) -> dict:
         await self.send(message)
         return await self.recv()
+
+    async def test_hello_is_the_first_frame(self) -> None:
+        self.assertEqual(self.hello, {"type": "hello", "protocol": PROTOCOL_VERSION,
+                                      "agent": AGENT_VERSION, "root": self.root.name})
+
+    async def test_hello_matches_the_schema(self) -> None:
+        schema = json.loads((PROTOCOL_DIR / "events.schema.json").read_text(encoding="utf-8"))["$defs"]["Hello"]
+        self.assertEqual(set(self.hello), set(schema["properties"]))
+        self.assertLessEqual(set(schema["required"]), set(self.hello))
+        self.assertRegex(self.hello["protocol"], schema["properties"]["protocol"]["pattern"])
+
+    async def test_every_connection_gets_its_own_hello(self) -> None:
+        async with websockets.connect(self.server.ws) as second:
+            first = json.loads(await asyncio.wait_for(second.recv(), timeout=3))
+        self.assertEqual(first["type"], "hello")
 
     async def test_wrong_token_is_rejected(self) -> None:
         with self.assertRaises(websockets.exceptions.InvalidStatus):
