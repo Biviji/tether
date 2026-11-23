@@ -35,10 +35,10 @@
 
 .nav {
   flex: none;
-  height: calc(var(--size-nav) + var(--safe-bottom));
+  height: calc(var(--size-nav) + var(--safe-bottom-bar));
   display: flex;
   gap: var(--space-3);
-  padding: var(--nav-pad-top) var(--space-5) calc(var(--nav-pad-bottom) + var(--safe-bottom));
+  padding: var(--nav-pad-top) var(--space-5) calc(var(--nav-pad-bottom) + var(--safe-bottom-bar));
   border-radius: var(--radius-panel) var(--radius-panel) 0 0;
   background-color: var(--color-panel);
   background-image: var(--tex-panel-sheen);
