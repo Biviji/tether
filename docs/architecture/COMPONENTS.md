@@ -33,7 +33,40 @@ closest entry here.
 | `core/security.py` | Token generation, constant-time comparison, content hashing |
 | `core/logging.py` | `setup_logging`, `get_logger` (everything under the `tether` logger) |
 
-## apps/mobile-web/src
+## apps/web/src
+
+| Path | Responsibility |
+|---|---|
+| `app/layout.tsx` | Root layout: fonts, viewport, global CSS |
+| `app/(app)/page.tsx` | Starts the session; shows Connecting, NoComputer or the views, the pill and the offline banner |
+| `app/(app)/_session/session.ts` | Socket + stores; routes agent messages; open, create, rename, delete, copy path, retry |
+| `app/(app)/_shell/AppShell.tsx` | Header, view area, bottom navigation, toasts and dialogs |
+| `app/(app)/_shell/navigation.ts` | Which view is showing (client state, no routes) |
+| `app/(app)/_shell/dialogs.tsx` | `askForPath()` / `askToConfirm()` promises and the host that renders them |
+| `core/socket/socket.ts` | WebSocket with reconnect (500 ms → 8 s), retry now, typed send |
+| `core/socket/protocol.ts` | Message types from `packages/protocol`, parsing, version check |
+| `core/api/client.ts` | `fetch` wrapper that adds the token; `ApiError` tells a refused link from an unreachable PC |
+| `core/session/token.ts` | Reads `?t=` once, keeps it, removes it from the address bar |
+| `core/store/createStore.ts` | Observable store and `useStore()` hook |
+| `core/paths.ts` | Pure path helpers |
+| `core/viewport.ts` | Sizes the app to the visual viewport (iOS keyboard) |
+| `features/connection/store.ts` | connecting / online / offline / no-token / unauthorized / incompatible |
+| `features/connection/components/StatusPill.tsx` | The header pill in the board's four tones |
+| `features/connection/components/OfflineBanner.tsx` | "Can't reach your PC" with countdown and Retry now |
+| `features/connection/screens/*` | Connecting and NoComputer screens |
+| `features/explorer/store.ts` | File list, open folders, search text; updates after confirmed changes |
+| `features/explorer/tree.ts` | Flat list → visible tree rows; search results |
+| `features/explorer/components/FileTree.tsx` | Tree rows; tap opens, long press or ... opens the menu |
+| `features/explorer/components/FileMenu.tsx` | Open, New file here, Rename, Copy path, Delete |
+| `features/explorer/screens/FilesScreen.tsx` | Search, tools, summary, tree |
+| `features/editor/store.ts` | Text and sync state of the open file: seq / sentSeq / ackedSeq, debounced writes, held writes |
+| `features/editor/commands.ts` | Smart Enter, Tab/outdent, quote fixing (textarea; CodeMirror in step 1.4) |
+| `features/editor/screens/EditorScreen.tsx` | Path row, code area, status, code keys |
+| `components/*` | Shared UI from the design boards (Button, Dialog, PathDialog, ConfirmDialog, FileIcon, ...) |
+| `design/tokens.css` | Every colour, size, radius and texture |
+| `design/icons.tsx`, `design/fonts.ts` | Line icons; IBM Plex via `next/font` |
+
+## apps/mobile-web/src (legacy, removed once apps/web is verified)
 
 | Path | Responsibility |
 |---|---|
