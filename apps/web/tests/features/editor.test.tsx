@@ -1,0 +1,123 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { act } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { caretPosition, outdent, smartEnter, straightenQuotes } from "@/features/editor/commands";
+import { EditorScreen } from "@/features/editor/screens/EditorScreen";
+import { createSyncStore } from "@/features/editor/store";
+
+// jsdom has no execCommand, so the commands take their setRangeText path here.
+function area(value: string, caret = value.length) {
+  const el = document.createElement("textarea");
+  document.body.append(el);
+  el.value = value;
+  el.setSelectionRange(caret, caret);
+  return el;
+}
+
+describe("editing commands", () => {
+  afterEach(() => document.querySelectorAll("body > textarea").forEach((el) => el.remove()));
+
+  it("keeps the indent on Enter and adds one after a colon or brace", () => {
+    const el = area("    x = 1");
+    smartEnter(el);
+    expect(el.value).toBe("    x = 1\n    ");
+    const block = area("def f():");
+    smartEnter(block);
+    expect(block.value).toBe("def f():\n    ");
+    const brace = area("if (a) {");
+    smartEnter(brace);
+    expect(brace.value).toBe("if (a) {\n    ");
+  });
+
+  it("outdents by up to one level and keeps the caret on its text", () => {
+    const el = area("        pass");
+    outdent(el);
+    expect(el.value).toBe("    pass");
+    expect(el.selectionStart).toBe(8);
+    const short = area("  x");
+    outdent(short);
+    expect(short.value).toBe("x");
+  });
+
+  it("straightens iOS smart quotes in code but not in prose", () => {
+    const code = area("print(“hi” + ‘x’)");
+    straightenQuotes(code, "a.py");
+    expect(code.value).toBe(`print("hi" + 'x')`);
+    const prose = area("“quote”");
+    straightenQuotes(prose, "notes.md");
+    expect(prose.value).toBe("“quote”");
+  });
+
+  it("reports line and column", () => {
+    expect(caretPosition("ab\ncde", 5)).toEqual({ line: 2, column: 3 });
+    expect(caretPosition("", 0)).toEqual({ line: 1, column: 1 });
+  });
+});
+
+describe("Editor screen", () => {
+  function setup() {
+    const sync = createSyncStore({ send: () => true, isReady: () => true });
+    const props = { sync, online: true, project: "tether", onRename: vi.fn(), onDelete: vi.fn(), onBrowse: vi.fn() };
+    return { sync, props };
+  }
+
+  it("asks to open a file when none is open", async () => {
+    const { props } = setup();
+    render(<EditorScreen {...props} />);
+    await userEvent.click(screen.getByRole("button", { name: "Browse files" }));
+    expect(props.onBrowse).toHaveBeenCalled();
+  });
+
+  it("shows the file from the PC and reports edits to the store", () => {
+    const { sync, props } = setup();
+    sync.startSession("leetcode/two_sum.py");
+    render(<EditorScreen {...props} />);
+    expect(screen.getByRole("textbox", { name: "File contents" })).toBeDisabled();       // until opened arrives
+    expect(screen.getByRole("status")).toHaveTextContent("opening…");
+
+    act(() => sync.replaceText("class Solution:\n"));
+    const box = screen.getByRole("textbox", { name: "File contents" }) as HTMLTextAreaElement;
+    expect(box).toBeEnabled();
+    expect(box.value).toBe("class Solution:\n");
+    expect(screen.getByRole("status")).toHaveTextContent("✓ on PC");
+
+    fireEvent.input(box, { target: { value: "class Solution:\n    pass\n" } });
+    expect(sync.store.get()).toMatchObject({ text: "class Solution:\n    pass\n", unsaved: true });
+    expect(screen.getByRole("status")).toHaveTextContent("saving…");
+  });
+
+  it("says edits wait while offline", () => {
+    const { sync, props } = setup();
+    sync.startSession("a.py");
+    act(() => sync.replaceText(""));
+    render(<EditorScreen {...props} online={false} />);
+    fireEvent.input(screen.getByRole("textbox"), { target: { value: "x" } });
+    expect(screen.getByRole("status")).toHaveTextContent("offline, will sync");
+  });
+
+  it("shows where the file lives and offers rename and delete", async () => {
+    const { sync, props } = setup();
+    sync.startSession("leetcode/two_sum.py");
+    render(<EditorScreen {...props} />);
+    expect(screen.getByTitle("leetcode/two_sum.py")).toHaveTextContent("tether › leetcode › two_sum.py");
+    await userEvent.click(screen.getByRole("button", { name: "Rename this file" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete this file" }));
+    expect(props.onRename).toHaveBeenCalledWith("leetcode/two_sum.py");
+    expect(props.onDelete).toHaveBeenCalledWith("leetcode/two_sum.py");
+  });
+
+  it("types code keys without stealing the focus", () => {
+    const { sync, props } = setup();
+    sync.startSession("a.py");
+    act(() => sync.replaceText(""));
+    render(<EditorScreen {...props} />);
+    const box = screen.getByRole("textbox") as HTMLTextAreaElement;
+    box.focus();
+    fireEvent.pointerDown(screen.getByRole("button", { name: "(" }));
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Indent" }));
+    expect(box.value).toBe("(    ");
+    expect(box).toHaveFocus();
+    expect(sync.store.get().text).toBe("(    ");
+  });
+});
