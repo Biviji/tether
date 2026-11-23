@@ -24,7 +24,10 @@
   --color-border-strong: #343944;
   --color-border-key: #3a404a;
   --color-drop: #0d0e11;            /* the 2px "pressable" shadow under keys and buttons */
-  --color-scrim: rgb(8 9 12 / 62%);
+  --color-scrim: rgb(10 11 14 / 62%);
+  --color-grabber: #353b46;
+  --shadow-sheet: inset 0 1px 0 var(--color-border), 0 -20px 40px rgb(0 0 0 / 35%);
+  --shadow-float: 0 18px 40px rgb(0 0 0 / 35%);
 
   /* ---- Text ---- */
   --color-text: #e4e7ec;
@@ -33,6 +36,7 @@
   --color-muted-2: #7f8793;
   --color-gutter: #7a828c;
   --color-faint: #6d7480;
+  --color-toast-text: #c3c9d2;
 
   /* ---- Accent (orange) ---- */
   --color-accent: #ff7a2e;
@@ -44,6 +48,7 @@
   --color-on-accent: #14161a;
   --color-cream: #fff1e2;
   --color-accent-a14: rgb(255 122 46 / 14%);
+  --color-accent-a18: rgb(255 122 46 / 18%);
   --color-accent-a22: rgb(255 122 46 / 22%);
   --color-accent-a28: rgb(255 122 46 / 28%);
 
@@ -59,6 +64,17 @@
   --color-danger-2: #ff9b9b;
   --color-danger-a14: rgb(240 90 90 / 14%);
   --color-danger-a30: rgb(240 90 90 / 30%);
+  --color-danger-a35: rgb(240 90 90 / 35%);
+
+  /* Tinted glass tiles: base colour and light edge as "r, g, b" for rgba(). */
+  --rgb-grey: 150, 158, 172;
+  --rgb-grey-light: 200, 206, 218;
+  --rgb-orange: 255, 122, 46;
+  --rgb-orange-light: 255, 214, 176;
+  --rgb-green: 63, 209, 122;
+  --rgb-green-light: 190, 255, 215;
+  --rgb-red: 240, 90, 90;
+  --rgb-red-light: 255, 190, 190;
 
   /* ---- Syntax and file types ---- */
   --color-syntax-keyword: #ff9a52;
@@ -134,6 +150,8 @@
   --size-toggle-h: 26px;
   --size-toggle-knob: 20px;
   --size-dot: 6px;
+  --size-grab-w: 38px;
+  --size-grab-h: 4px;
   --size-tap: 40px;                 /* smallest comfortable touch target */
   --size-dialog: 420px;
   --size-app-max: 560px;            /* the app column on wide screens */
@@ -151,6 +169,9 @@
   --tex-sheen: linear-gradient(135deg, rgb(255 255 255 / 5%), rgb(255 255 255 / 0%) 60%);
   --tex-panel-sheen: linear-gradient(180deg, rgb(255 255 255 / 4%), rgb(255 255 255 / 0%) 70%);
   --tex-glass-fill: linear-gradient(135deg, rgb(255 255 255 / 9%), rgb(255 255 255 / 2%));
+  --tex-card-fill: linear-gradient(135deg, rgb(255 255 255 / 13%), rgb(255 255 255 / 3%));
+  --tex-card-edge: linear-gradient(135deg, rgb(255 226 196 / 80%), rgb(255 190 130 / 22%) 40%, rgb(255 255 255 / 5%) 75%, rgb(255 255 255 / 0%));
+  --tex-card-glow: radial-gradient(ellipse 60% 100% at 50% 0, rgb(255 178 122 / 55%), transparent 75%);
   --tex-glass-edge: linear-gradient(135deg, rgb(255 255 255 / 55%), rgb(255 255 255 / 16%) 45%, rgb(255 255 255 / 4%) 80%, rgb(255 255 255 / 0%));
   --tex-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.6' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .32 -.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --tex-grain-size: 90px 90px;
