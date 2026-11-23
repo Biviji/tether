@@ -2,6 +2,9 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DRAG_STEP_PX, Keyboard, LONG_PRESS_MS, REPEAT_DELAY_MS, REPEAT_EVERY_MS } from "@/features/editor/keyboard/Keyboard";
 import { CODE_LAYOUT, LETTERS_LAYOUT } from "@/features/editor/keyboard/layouts";
+import { haptic } from "@/core/haptics";
+
+vi.mock("@/core/haptics", () => ({ haptic: vi.fn() }));
 
 describe("layouts", () => {
   it("can type every printable ASCII character without the phone keyboard", () => {
@@ -42,6 +45,18 @@ describe("Keyboard", () => {
     tap("Enter");
     expect(props.onType).toHaveBeenCalledWith("(");
     expect(props.onAction).toHaveBeenCalledWith("enter");
+  });
+
+  it("ticks once when a key goes down, firmer for a long press, not on every repeat", () => {
+    vi.mocked(haptic).mockClear();
+    setup();
+    fireEvent.pointerDown(key("="), { clientX: 0 });
+    act(() => vi.advanceTimersByTime(LONG_PRESS_MS));
+    fireEvent.pointerUp(key("="));
+    fireEvent.pointerDown(key("Smart backspace"), { clientX: 0 });
+    act(() => vi.advanceTimersByTime(REPEAT_DELAY_MS + REPEAT_EVERY_MS * 5));
+    fireEvent.pointerUp(key("Smart backspace"));
+    expect(vi.mocked(haptic).mock.calls).toEqual([[], ["firm"], []]);
   });
 
   it("keeps the focus where it is", () => {

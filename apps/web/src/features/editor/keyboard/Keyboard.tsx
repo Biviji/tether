@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { cx } from "@/components/cx";
+import { haptic } from "@/core/haptics";
 import { CODE_LAYOUT, INSET_ROWS, LETTERS_LAYOUT, type KeyAction, type KeySpec } from "./layouts";
 import styles from "./Keyboard.module.css";
 
@@ -134,6 +135,7 @@ function Key({ spec, shifted, shiftState, onPress, onAlt, onDrag, pointer }: {
     e.preventDefault();                                  // keep focus and caret in the code
     e.currentTarget.setPointerCapture?.(e.pointerId);
     pointer.mark();
+    haptic();                                            // the tick of a real keyboard
     const g = { timers: [] as Array<ReturnType<typeof setTimeout>>, longPressed: false, startX: e.clientX, stepped: 0 };
     gesture.current = g;
     setDown(true);
@@ -145,6 +147,7 @@ function Key({ spec, shifted, shiftState, onPress, onAlt, onDrag, pointer }: {
     } else if (spec.alt) {
       g.timers.push(setTimeout(() => {
         g.longPressed = true;
+        haptic("firm");                                   // feel that the corner character was chosen
         onAlt(spec.alt!);
       }, LONG_PRESS_MS));
     }

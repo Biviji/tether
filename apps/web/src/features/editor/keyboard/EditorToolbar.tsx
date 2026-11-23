@@ -1,5 +1,6 @@
 import type { MouseEvent, PointerEvent } from "react";
 import { cx } from "@/components/cx";
+import { haptic } from "@/core/haptics";
 import styles from "./EditorToolbar.module.css";
 
 export type ToolbarAction = "undo" | "redo" | "save";
@@ -9,6 +10,7 @@ export function EditorToolbar({ onAction }: { onAction: (action: ToolbarAction) 
   const act = (action: ToolbarAction) => ({
     onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
       e.preventDefault();                     // keep focus and caret in the code
+      haptic();
       onAction(action);
     },
     onMouseDown: (e: MouseEvent<HTMLButtonElement>) => e.preventDefault(),   // Safari moves focus here
