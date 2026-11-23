@@ -107,6 +107,37 @@
   --color-syntax-decorator: #e0cb6e;
   --color-syntax-purple: #b49cf0;
 
+  /* ---- File type icons (board: Icons) ---- */
+  --color-file-py-a: #86bde6;
+  --color-file-py-b: #e0cb6e;
+  --color-file-java: #ff8a5c;
+  --color-file-js: #e0cb6e;
+  --color-file-ts: #6fa8f0;
+  --color-file-html: #ff9a52;
+  --color-file-css: #b49cf0;
+  --color-file-json: #7ad0b8;
+  --color-file-md: #a9c1d9;
+  --color-file-txt: #9aa1ac;
+  --color-file-cfg: #b0b8c4;
+  --color-file-git: #ff7e5a;
+  --color-file-sql: #7fd3e8;
+  --color-file-dart: #5ec8e5;
+  --color-file-xml: #8fc9a0;
+  --color-file-ino: #4fc3c0;
+  --color-file-img: #d99cd1;
+  --color-file-zip: #c9a96e;
+  --color-file-lock: #9aa1ac;
+  --color-file-env: #e0a458;
+  --color-file-dir: #b4bbc6;
+
+  /* ---- File tree (board: Files) ---- */
+  --color-tree-text: #d4d8de;
+  --color-tree-dim: #7d8590;
+  --color-tree-selected-text: #ffd0aa;
+  --size-tree-row: 32px;
+  --size-tree-indent: 18px;
+  --size-tree-chevron: 16px;
+
   /* ---- Logo ---- */
   --color-logo-from: #ffb04a;
   --color-logo-to: #ff6a14;
@@ -182,6 +213,8 @@
   --size-toggle-knob: 20px;
   --size-dot: 6px;
   --size-row: 32px;
+  --size-toolbar: 56px;
+  --size-menu-row: 50px;
   --size-step: 36px;
   --size-badge: 26px;
   --size-file-icon: 20px;

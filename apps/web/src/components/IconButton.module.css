@@ -1,0 +1,59 @@
+.button {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  width: var(--size-button);
+  height: var(--size-button);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-button);
+  color: var(--color-text-soft);
+  cursor: pointer;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-accent-3);
+  outline-offset: 2px;
+}
+
+.button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.tile {
+  background-color: var(--color-surface);
+  background-image: var(--tex-ripple), var(--tex-sheen);
+}
+
+.tile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-image: var(--tex-grain);
+  background-size: var(--tex-grain-size);
+  opacity: var(--grain-opacity);
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+.tile:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.plain {
+  width: var(--size-row);
+  height: var(--size-row);
+  border-radius: var(--radius-key);
+  color: var(--color-muted);
+}
+
+.plain:active:not(:disabled) {
+  background: var(--color-card);
+}

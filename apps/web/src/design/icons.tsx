@@ -78,3 +78,73 @@ export const LockIcon = (p: IconProps) => (
     <path d="M7 9V6.5a3 3 0 0 1 6 0V9" />
   </Icon>
 );
+
+export const FileOutlineIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M5 2.5h6l4 4v11H5z" />
+    <path d="M11 2.5v4h4" />
+  </Icon>
+);
+
+export const PlusIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M10 4v12M4 10h12" />
+  </Icon>
+);
+
+export const NewFileIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M5 3h7l3 3v11H5zM10 9v5M7.5 11.5h5" />
+  </Icon>
+);
+
+export const RenameIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="10" cy="10" r="2.6" />
+    <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4" />
+  </Icon>
+);
+
+export const LinkIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2l-.8.8M11.5 8.5a3 3 0 0 0-4.2 0L5 10.8a3 3 0 0 0 4.2 4.2l.8-.8" />
+  </Icon>
+);
+
+export const TrashIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 5.5h12M8 5.5V4h4v1.5M5.5 5.5l.7 10.5h7.6l.7-10.5" />
+  </Icon>
+);
+
+export const TargetIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="10" cy="10" r="4" />
+    <path d="M10 2v3M10 15v3M2 10h3M15 10h3" />
+  </Icon>
+);
+
+export const CollapseIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M5 5l5 4 5-4M5 15l5-4 5 4" />
+  </Icon>
+);
+
+export const MoreIcon = (p: IconProps) => (
+  <Icon strokeWidth={2.4} {...p}>
+    <path d="M5 10h.01M10 10h.01M15 10h.01" />
+  </Icon>
+);
+
+export const SearchIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="9" cy="9" r="5" />
+    <path d="M13 13l3.5 3.5" />
+  </Icon>
+);
+
+export const ChevronLeftIcon = (p: IconProps) => (
+  <Icon strokeWidth={2} {...p}>
+    <path d="M12 4.5L6.5 10l5.5 5.5" />
+  </Icon>
+);

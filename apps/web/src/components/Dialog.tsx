@@ -11,6 +11,8 @@ export interface DialogProps {
   children?: ReactNode;
   /** Buttons along the bottom of the sheet. */
   actions?: ReactNode;
+  /** Shown left of the title, e.g. the file's tile in the file menu. */
+  leading?: ReactNode;
 }
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -20,7 +22,7 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
  * Closes on Escape and on a tap outside; keeps keyboard focus inside while open
  * and gives it back to whatever had it before.
  */
-export function Dialog({ open, onClose, title, description, children, actions }: DialogProps) {
+export function Dialog({ open, onClose, title, description, children, actions, leading }: DialogProps) {
   const sheet = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -75,8 +77,13 @@ export function Dialog({ open, onClose, title, description, children, actions }:
         tabIndex={-1}
       >
         <div className={styles.grab} aria-hidden="true" />
-        <h2 id={titleId} className={styles.title}>{title}</h2>
-        {description && <p id={descriptionId} className={styles.description}>{description}</p>}
+        <div className={styles.header}>
+          {leading}
+          <div className={styles.heading}>
+            <h2 id={titleId} className={styles.title}>{title}</h2>
+            {description && <p id={descriptionId} className={styles.description}>{description}</p>}
+          </div>
+        </div>
         {children && <div className={styles.body}>{children}</div>}
         {actions && <div className={styles.actions}>{actions}</div>}
       </div>

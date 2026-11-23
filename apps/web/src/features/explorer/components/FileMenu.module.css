@@ -1,0 +1,47 @@
+/* Board: FileMenu (50px rows, 15px text, divider before Delete). */
+
+.list {
+  margin: var(--space-3) calc(-1 * var(--space-8)) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--size-menu-row);
+  display: flex;
+  align-items: center;
+  gap: var(--space-7);
+  padding: 0 var(--space-9);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-button-lg);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.item svg {
+  flex: none;
+  color: var(--color-text-soft);
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--color-accent-3);
+  outline-offset: -2px;
+}
+
+.item:active {
+  background: var(--color-card);
+}
+
+.danger,
+.danger svg {
+  color: var(--color-danger-2);
+}
+
+.divider {
+  height: 1px;
+  margin: var(--space-3) var(--space-9);
+  background: var(--color-key);
+}
