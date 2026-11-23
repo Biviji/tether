@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
-  Brings this copy of Tether up to date with GitHub: fast-forwards main and
-  reinstalls the agent's dependencies if requirements.txt changed.
+  Brings this copy of Tether up to date with GitHub: fast-forwards main,
+  reinstalls the agent's dependencies if requirements.txt changed, and rebuilds
+  the phone app if apps/web changed and it was built before.
 .DESCRIPTION
   Safe to run any time; dev.ps1 runs it on every start. It never overwrites work:
   it only updates when the repo is on `main` with no uncommitted changes, and only
@@ -60,5 +61,18 @@ if ($oldRequirements -ne $newRequirements -and (Test-Path $python)) {
     Write-Host "Dependencies changed, installing..."
     & $python -m pip install --quiet -r $requirements
     if ($LASTEXITCODE -ne 0) { Write-Warning "pip install failed; run .\scripts\setup.ps1 by hand." }
+}
+
+$web = Join-Path $repo "apps\web"
+Invoke-Git diff --quiet $local HEAD -- apps/web
+$webChanged = $LASTEXITCODE -ne 0
+if ($webChanged -and (Test-Path (Join-Path $web "out")) -and (Get-Command npm -ErrorAction SilentlyContinue)) {
+    Write-Host "The phone app changed, rebuilding..."
+    Push-Location $web
+    try {
+        npm ci --no-audit --no-fund --silent
+        if ($LASTEXITCODE -eq 0) { npm run build --silent }
+        if ($LASTEXITCODE -ne 0) { Write-Warning "Rebuilding apps/web failed; run .\scripts\setup.ps1 by hand." }
+    } finally { Pop-Location }
 }
 exit 0

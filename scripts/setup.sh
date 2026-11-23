@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# One-time setup: creates .venv at the repo root and installs the desktop agent's dependencies.
+# One-time setup: creates .venv at the repo root, installs the desktop agent's dependencies
+# and, when Node.js is installed, builds the phone app (apps/web).
 #   ./scripts/setup.sh
 set -euo pipefail
 
@@ -21,5 +22,13 @@ fi
 echo "Installing desktop agent dependencies"
 "$python" -m pip install --upgrade pip --quiet
 "$python" -m pip install -r "$repo/apps/desktop-agent/requirements.txt"
+
+if command -v npm >/dev/null 2>&1; then
+    echo "Building the phone app (apps/web)"
+    (cd "$repo/apps/web" && npm ci --no-audit --no-fund && npm run build) \
+        || echo "WARNING: building apps/web failed; the old phone page still works." >&2
+else
+    echo "WARNING: Node.js not found, so the new phone app (apps/web) isn't built. The old phone page still works." >&2
+fi
 
 printf '\nDone. Start the agent with:  ./scripts/dev.sh\n'

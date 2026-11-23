@@ -75,7 +75,9 @@ See `openapi.yaml` for the exact shapes.
 
 | Endpoint | Token | Returns |
 |---|---|---|
-| `GET /?t=` | yes | the phone page (`apps/mobile-web/index.html`) |
-| `GET /src/*` | no | the page's scripts and styles (`apps/mobile-web/src/`); they contain no secrets |
+| `GET /?t=` | yes | the phone page: `index.html` of the chosen frontend (`--web-ui legacy` or `app`) |
+| `GET /src/*` | no | legacy frontend: its scripts and styles (`apps/mobile-web/src/`); they contain no secrets |
+| `GET /_next/*`, `/brand/*`, ... | no | new app: any file of the static export (`apps/web/out/`) except `index.html`. Hashed `/_next/static/*` files are cached for a year |
+| `GET /<view>/?t=` | yes | new app: any other page-like path falls back to `index.html`, so client-side views survive a reload |
 | `GET /api/files?t=` | yes | `{ root, files }` |
 | `GET /health` | no | `{ ok: true }` |

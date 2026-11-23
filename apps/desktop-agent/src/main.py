@@ -9,6 +9,7 @@ Usage (from apps/desktop-agent):
     python src/main.py /path/to/your/project
     python src/main.py .                      # current folder
     python src/main.py . --new-token          # invalidate old phone links
+    python src/main.py . --web-ui app         # serve the new apps/web build (npm run build first)
 """
 from __future__ import annotations
 
@@ -23,7 +24,7 @@ from fastapi import FastAPI
 
 from api.dependencies import Services
 from api.routers import files, health, sync, web
-from config import AGENT_VERSION, Settings
+from config import AGENT_VERSION, WEB_UIS, Settings
 from core.logging import setup_logging
 from infrastructure.filesystem.local_fs import LocalFileSystem
 from infrastructure.filesystem.path_validator import PathValidator
@@ -56,7 +57,7 @@ def create_app(settings: Settings, token: str) -> FastAPI:
     app.state.services = build_services(settings, token)
     for router in (health.router, files.router, sync.router, web.router):
         app.include_router(router)
-    web.mount_assets(app, settings.web_dir)
+    web.mount_web(app, settings)           # last: the frontend's catch-all must not shadow the API
     return app
 
 
@@ -67,6 +68,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--port", type=int, help="Port to listen on (default 8765, env TETHER_PORT)")
     parser.add_argument("--host", help="Interface to listen on (default all, env TETHER_HOST)")
     parser.add_argument("--new-token", action="store_true", help="Generate a new secret link")
+    parser.add_argument("--web-ui", choices=WEB_UIS,
+                        help="Phone frontend: legacy = apps/mobile-web (default for now), app = the apps/web build "
+                             "(env TETHER_WEB_UI)")
     return parser.parse_args(argv)
 
 
@@ -96,9 +100,11 @@ def main(argv: list[str] | None = None) -> None:
     project = Path(args.project).expanduser()
     if not project.is_dir():
         sys.exit(f"Not a folder: {project}")
-    settings = Settings.from_env(project).with_overrides(host=args.host, port=args.port)
-    if not (settings.web_dir / "index.html").exists():
-        sys.exit(f"Phone frontend missing: {settings.web_dir / 'index.html'}")
+    settings = Settings.from_env(project).with_overrides(
+        host=args.host, port=args.port, web_ui=args.web_ui)
+    missing = web.frontend_missing(settings)
+    if missing:
+        sys.exit(missing)
 
     token = load_or_create_token(settings.token_file, rotate=args.new_token)
     pairing = build_pairing(LanTransport(), settings.port, token)

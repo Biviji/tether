@@ -1,0 +1,70 @@
+/* Boards: .gc (glass), .rw (solid). */
+
+.card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+  padding: var(--space-7) var(--space-8);
+  color: var(--color-text);
+}
+
+.glass {
+  background: var(--tex-card-fill);
+  box-shadow: var(--shadow-float);
+}
+
+/* Gradient edge: a 1px ring masked out of a gradient fill. */
+.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--tex-card-edge);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.glass::after {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 0;
+  height: 46%;
+  z-index: -1;
+  background: var(--tex-card-glow);
+  pointer-events: none;
+}
+
+.solid {
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.title {
+  position: relative;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-button-lg);
+  font-weight: var(--weight-bold);
+}
+
+.glass .title {
+  color: var(--color-cream);
+}
+
+.body {
+  position: relative;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-code);
+  line-height: var(--line-height-body);
+  color: var(--color-muted);
+}
+
+.title + .body {
+  margin-top: var(--space-4);
+}

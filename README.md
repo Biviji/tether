@@ -58,7 +58,8 @@ tether/
 │   │   ├── tests/              #   unit / integration / api
 │   │   ├── pyproject.toml
 │   │   └── requirements.txt
-│   └── mobile-web/             # phone editor: plain ES modules, served by the agent
+│   ├── web/                    # new phone app: Next.js + TypeScript static export (being built, try --web-ui app)
+│   └── mobile-web/             # current phone editor: plain ES modules, served by the agent
 │       ├── index.html
 │       ├── src/
 │       │   ├── app/            #   entry point, router, app shell

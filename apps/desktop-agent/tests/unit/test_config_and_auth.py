@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import re
+from unittest import mock
 
-from config import AGENT_DIR, AGENT_VERSION, Settings
+from api.routers.web import frontend_missing
+from config import AGENT_DIR, AGENT_VERSION, DEFAULT_WEB_DIR, LEGACY_WEB_DIR, Settings
 from modules.auth.service import AuthService, load_or_create_token
 from modules.connections.service import ConnectionRegistry, build_pairing
 from tests.helpers import TempProjectCase
@@ -17,6 +19,24 @@ class SettingsTest(TempProjectCase):
 
         settings = settings.with_overrides(port=9100, host=None)   # None = flag not given
         self.assertEqual((settings.port, settings.host), (9100, "127.0.0.1"))
+
+    def test_web_root_follows_the_chosen_frontend(self) -> None:
+        self.assertEqual(Settings.from_env(self.root, {}).web_root, LEGACY_WEB_DIR)   # until parity
+        self.assertEqual(Settings.from_env(self.root, {"TETHER_WEB_UI": "app"}).web_root, DEFAULT_WEB_DIR)
+        self.assertEqual(Settings.from_env(self.root, {}).with_overrides(web_ui="app").web_root, DEFAULT_WEB_DIR)
+        explicit = Settings.from_env(self.root, {"TETHER_WEB_DIR": str(self.root), "TETHER_WEB_UI": "app"})
+        self.assertEqual(explicit.web_root, self.root)
+
+    def test_an_unknown_frontend_is_refused(self) -> None:
+        with self.assertRaises(ValueError):
+            Settings.from_env(self.root, {"TETHER_WEB_UI": "react"})
+
+    def test_missing_build_explains_how_to_make_it(self) -> None:
+        settings = Settings(project_root=self.root, web_ui="app")
+        with mock.patch("config.DEFAULT_WEB_DIR", self.root / "not-built"):
+            self.assertIn("npm run build", frontend_missing(settings))
+        self.make_file("web/index.html", "<html>")
+        self.assertIsNone(frontend_missing(settings.with_overrides(web_dir=self.root / "web")))
 
     def test_agent_version_matches_pyproject(self) -> None:
         pyproject = (AGENT_DIR / "pyproject.toml").read_text(encoding="utf-8")

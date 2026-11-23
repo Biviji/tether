@@ -1,0 +1,200 @@
+/* ==========================================================================
+   Design tokens
+   The only place colours, fonts, sizes, radii and textures are defined.
+   Components refer to these variables and never to raw values.
+   Values come from the design boards (dark, soft-industrial glass).
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* ---- Surfaces (darkest to lightest) ---- */
+  --color-page: #0f1115;            /* behind the app, e.g. desktop margins */
+  --color-bg: #13151a;              /* app background */
+  --color-sunken: #171a1f;          /* gutters, icon wells */
+  --color-surface: #1b1e24;         /* search field, icon buttons, toolbar buttons */
+  --color-panel: #1a1d23;           /* keyboard, bottom navigation, sheets */
+  --color-card: #20242c;            /* cards, grouped lists, current line */
+  --color-key: #262a33;             /* keys and glass buttons */
+  --color-raised: #2b303a;          /* selected segment */
+
+  /* ---- Lines and shadows ---- */
+  --color-border: #2b3038;
+  --color-border-soft: #22262d;
+  --color-border-strong: #343944;
+  --color-border-key: #3a404a;
+  --color-drop: #0d0e11;            /* the 2px "pressable" shadow under keys and buttons */
+  --color-scrim: rgb(10 11 14 / 62%);
+  --color-grabber: #353b46;
+  --shadow-sheet: inset 0 1px 0 var(--color-border), 0 -20px 40px rgb(0 0 0 / 35%);
+  --shadow-float: 0 18px 40px rgb(0 0 0 / 35%);
+
+  /* ---- Text ---- */
+  --color-text: #e4e7ec;
+  --color-text-soft: #b4bbc6;
+  --color-muted: #9aa1ac;
+  --color-muted-2: #7f8793;
+  --color-gutter: #7a828c;
+  --color-faint: #6d7480;
+  --color-toast-text: #c3c9d2;
+
+  /* ---- Accent (orange) ---- */
+  --color-accent: #ff7a2e;
+  --color-accent-2: #ff9a52;
+  --color-accent-3: #ffb27a;
+  --color-accent-drop: #a8480f;
+  --color-accent-ink: #ffd9bd;      /* text on a tinted orange pill */
+  --color-accent-tile: #2a211c;     /* active nav tile fill */
+  --color-on-accent: #14161a;
+  --color-cream: #fff1e2;
+  --color-accent-a14: rgb(255 122 46 / 14%);
+  --color-accent-a18: rgb(255 122 46 / 18%);
+  --color-accent-a22: rgb(255 122 46 / 22%);
+  --color-accent-a28: rgb(255 122 46 / 28%);
+
+  /* ---- Status ---- */
+  --color-ok: #5ee39a;
+  --color-ok-2: #7fe0a8;
+  --color-ok-dot: #3fd17a;
+  --color-ok-ink: #d6efdf;
+  --color-ok-a14: rgb(63 209 122 / 14%);
+  --color-ok-a22: rgb(63 209 122 / 22%);
+  --color-ok-a26: rgb(63 209 122 / 26%);
+  --color-danger: #f05a5a;
+  --color-danger-2: #ff9b9b;
+  --color-danger-a14: rgb(240 90 90 / 14%);
+  --color-danger-a30: rgb(240 90 90 / 30%);
+  --color-danger-a35: rgb(240 90 90 / 35%);
+
+  /* Tinted glass tiles: base colour and light edge as "r, g, b" for rgba(). */
+  --rgb-grey: 150, 158, 172;
+  --rgb-grey-light: 200, 206, 218;
+  --rgb-orange: 255, 122, 46;
+  --rgb-orange-light: 255, 214, 176;
+  --rgb-green: 63, 209, 122;
+  --rgb-green-light: 190, 255, 215;
+  --rgb-red: 240, 90, 90;
+  --rgb-red-light: 255, 190, 190;
+
+  /* ---- Syntax and file types ---- */
+  --color-syntax-keyword: #ff9a52;
+  --color-syntax-string: #9bd3a2;
+  --color-syntax-function: #86bde6;
+  --color-syntax-decorator: #e0cb6e;
+  --color-syntax-purple: #b49cf0;
+
+  /* ---- Logo ---- */
+  --color-logo-from: #ffb04a;
+  --color-logo-to: #ff6a14;
+
+  /* ---- Typography ---- */
+  --font-ui: var(--font-plex-sans), "IBM Plex Sans", system-ui, sans-serif;
+  --font-code: var(--font-plex-mono), "IBM Plex Mono", ui-monospace, monospace;
+
+  --font-size-pill: 10.5px;
+  --font-size-nav: 11px;
+  --font-size-small: 12px;
+  --font-size-code: 12.5px;
+  --font-size-ui: 13px;
+  --font-size-label: 14px;
+  --font-size-body: 14.5px;
+  --font-size-button-lg: 15px;
+  --font-size-input: 15.5px;
+  --font-size-key: 16px;
+  --font-size-title: 24px;
+  --line-height-code: 20px;
+  --line-height-body: 1.6;
+  --line-height-title: 1.2;
+  --tracking-title: -0.01em;
+  --tracking-pill: 0.09em;
+  --tracking-label: 0.06em;
+  --tracking-nav: 0.04em;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-bold: 600;
+
+  /* ---- Spacing ---- */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 10px;
+  --space-6: 12px;
+  --space-7: 14px;
+  --space-8: 16px;
+  --space-9: 22px;
+  --space-10: 32px;
+
+  /* ---- Shape ---- */
+  --radius-xs: 5px;                 /* the "cut" corner on tabs and pills */
+  --radius-seg: 9px;
+  --radius-key: 10px;
+  --radius-button: 12px;
+  --radius-card: 14px;
+  --radius-group: 16px;
+  --radius-panel: 18px;
+  --radius-sheet: 22px;
+  --radius-pill: 999px;
+  --radius-tab: var(--radius-xs) var(--radius-card) var(--radius-card) var(--radius-card);
+
+  /* ---- Sizes ---- */
+  --size-header: 52px;
+  --size-bar: 40px;
+  --size-pill: 32px;
+  --size-button: 40px;
+  --size-button-lg: 46px;
+  --size-key: 44px;
+  --size-input: 54px;
+  --size-nav: 66px;
+  --nav-pad-top: 7px;
+  --nav-pad-bottom: 9px;
+  --size-icon: 18px;
+  --size-icon-nav: 22px;
+  --size-toggle-w: 44px;
+  --size-toggle-h: 26px;
+  --size-toggle-knob: 20px;
+  --size-dot: 6px;
+  --size-grab-w: 38px;
+  --size-grab-h: 4px;
+  --size-tap: 40px;                 /* smallest comfortable touch target */
+  --size-dialog: 420px;
+  --size-app-max: 560px;            /* the app column on wide screens */
+
+  /* ---- Motion ---- */
+  --duration-fast: 0.15s;
+  --duration-base: 0.25s;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* ---- Textures (the "glass" look) ---- */
+  --tex-ripple: repeating-radial-gradient(circle at 100% 0, rgb(255 255 255 / 7%) 0 1px, transparent 1px 7px);
+  --tex-ripple-soft: repeating-radial-gradient(circle at 100% 100%, rgb(255 255 255 / 5.5%) 0 1px, transparent 1px 7px);
+  --tex-ripple-hot: repeating-radial-gradient(circle at 100% 100%, rgb(20 22 26 / 16%) 0 1px, transparent 1px 8px);
+  --tex-stripes: repeating-linear-gradient(135deg, rgb(255 255 255 / 5.5%) 0 1px, transparent 1px 6px);
+  --tex-sheen: linear-gradient(135deg, rgb(255 255 255 / 5%), rgb(255 255 255 / 0%) 60%);
+  --tex-panel-sheen: linear-gradient(180deg, rgb(255 255 255 / 4%), rgb(255 255 255 / 0%) 70%);
+  --tex-glass-fill: linear-gradient(135deg, rgb(255 255 255 / 9%), rgb(255 255 255 / 2%));
+  --tex-card-fill: linear-gradient(135deg, rgb(255 255 255 / 13%), rgb(255 255 255 / 3%));
+  --tex-card-edge: linear-gradient(135deg, rgb(255 226 196 / 80%), rgb(255 190 130 / 22%) 40%, rgb(255 255 255 / 5%) 75%, rgb(255 255 255 / 0%));
+  --tex-card-glow: radial-gradient(ellipse 60% 100% at 50% 0, rgb(255 178 122 / 55%), transparent 75%);
+  --tex-glass-edge: linear-gradient(135deg, rgb(255 255 255 / 55%), rgb(255 255 255 / 16%) 45%, rgb(255 255 255 / 4%) 80%, rgb(255 255 255 / 0%));
+  --tex-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.6' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .32 -.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --tex-grain-size: 90px 90px;
+  --grain-opacity: 0.16;            /* the noise overlay on keys and buttons */
+
+  /* A tinted tile with a bright cut corner: active nav item, status pill. */
+  --corner-cut: 9px;
+  --tint-accent: linear-gradient(120deg, rgb(255 122 46 / 34%) 0%, rgb(255 122 46 / 12%) 55%, rgb(20 22 26 / 0%) 100%);
+  --tint-ok: linear-gradient(120deg, rgb(63 209 122 / 34%) 0%, rgb(63 209 122 / 12%) 52%, rgb(20 22 26 / 0%) 100%);
+  --tint-warn: linear-gradient(120deg, rgb(255 122 46 / 28%), rgb(255 122 46 / 10%) 52%, rgb(20 22 26 / 0%));
+  --tint-danger: linear-gradient(120deg, rgb(240 90 90 / 28%), rgb(240 90 90 / 10%) 52%, rgb(20 22 26 / 0%));
+
+  /* ---- Layers ---- */
+  --z-nav: 10;
+  --z-sheet: 40;
+  --z-dialog: 50;
+  --z-toast: 60;
+
+  /* ---- Safe areas (notch, home indicator) ---- */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}

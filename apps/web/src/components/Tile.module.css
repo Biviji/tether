@@ -1,0 +1,55 @@
+/* Board: .gt with tone modifiers grey, orange, green and red. */
+
+.tile {
+  --tile-rgb: var(--rgb-grey);
+  --tile-light: var(--rgb-grey-light);
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  width: var(--tile-size);
+  height: var(--tile-size);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-key);
+  background: linear-gradient(135deg, rgba(var(--tile-rgb), 0.22), rgba(var(--tile-rgb), 0.05));
+}
+
+.tile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(var(--tile-light), 0.75),
+    rgba(var(--tile-rgb), 0.25) 45%,
+    rgba(var(--tile-rgb), 0.05) 80%,
+    rgba(var(--tile-rgb), 0)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.tile > svg {
+  -webkit-mask-image: linear-gradient(180deg, rgb(0 0 0 / 95%), rgb(0 0 0 / 50%));
+  mask-image: linear-gradient(180deg, rgb(0 0 0 / 95%), rgb(0 0 0 / 50%));
+}
+
+.orange {
+  --tile-rgb: var(--rgb-orange);
+  --tile-light: var(--rgb-orange-light);
+}
+
+.green {
+  --tile-rgb: var(--rgb-green);
+  --tile-light: var(--rgb-green-light);
+}
+
+.red {
+  --tile-rgb: var(--rgb-red);
+  --tile-light: var(--rgb-red-light);
+}
