@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TOAST_DURATION_MS, ToastProvider, useToast, type ToastOptions } from "@/components/Toast";
+import { toast, TOAST_DURATION_MS, ToastProvider, useToast, type ToastOptions } from "@/components/Toast";
 
 function Trigger({ message, options }: { message: string; options?: ToastOptions }) {
   const show = useToast();
@@ -38,8 +38,9 @@ describe("Toast", () => {
     expect(screen.getByRole("status")).toHaveTextContent("second");
   });
 
-  it("explains a missing provider", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(() => render(<Trigger message="x" />)).toThrow(/ToastProvider/);
+  it("can be shown from outside React", () => {
+    render(<ToastProvider><span /></ToastProvider>);
+    act(() => toast("Deleted a.py"));
+    expect(screen.getByRole("status")).toHaveTextContent("Deleted a.py");
   });
 });

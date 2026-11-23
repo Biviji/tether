@@ -1,0 +1,282 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createSession } from "@/app/(app)/_session/session";
+import { askForPath, askToConfirm } from "@/app/(app)/_shell/dialogs";
+import { navigation, showView } from "@/app/(app)/_shell/navigation";
+import { ApiError } from "@/core/api/client";
+import type { AgentEvent, PhoneMessage } from "@/core/socket/protocol";
+import type { Socket, SocketHandlers, SocketOptions } from "@/core/socket/socket";
+import { WRITE_DELAY_MS } from "@/features/editor/store";
+
+vi.mock("@/app/(app)/_shell/dialogs", () => ({
+  askForPath: vi.fn(),
+  askToConfirm: vi.fn(),
+  cancelDialogs: vi.fn(),
+}));
+
+class FakeSocket implements Socket {
+  ready = false;
+  sent: PhoneMessage[] = [];
+  closed = false;
+  constructor(readonly handlers: SocketHandlers) {}
+  send(message: PhoneMessage) {
+    if (!this.ready) return false;
+    this.sent.push(message);
+    return true;
+  }
+  reconnectNow = vi.fn();
+  close() {
+    this.closed = true;
+    this.ready = false;
+  }
+  // test helpers
+  open() {
+    this.ready = true;
+    this.handlers.onOpen();
+  }
+  drop(retryAt = 99) {
+    this.ready = false;
+    this.handlers.onClose(retryAt);
+  }
+  receive(event: AgentEvent) {
+    this.handlers.onMessage(event);
+  }
+}
+
+async function connected(files = ["a.py", "leetcode/1.py"]) {
+  let socket!: FakeSocket;
+  const listing = vi.fn(async () => ({ root: "tether", files }));
+  const session = createSession("tok", {
+    url: "ws://test",
+    fetchListing: listing,
+    createSocket: (options: SocketOptions) => (socket = new FakeSocket(options.handlers)),
+  });
+  session.start();
+  await vi.waitFor(() => expect(session.explorer.store.get().status).toBe("ready"));
+  socket.open();
+  socket.receive({ type: "hello", protocol: "0.2", agent: "0.1.0", root: "tether" });
+  return { session, socket, listing };
+}
+
+const writes = (socket: FakeSocket) => socket.sent.filter((m) => m.type === "write");
+
+describe("session", () => {
+  beforeEach(() => {
+    vi.mocked(askForPath).mockReset();
+    vi.mocked(askToConfirm).mockReset();
+    showView("files");
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("shows the no-link screen without a token and opens no socket", () => {
+    const createSocket = vi.fn();
+    const session = createSession(null, { createSocket });
+    session.start();
+    expect(session.connection.store.get().status).toBe("no-token");
+    expect(createSocket).not.toHaveBeenCalled();
+  });
+
+  it("stops and asks for a new link when the agent refuses the token", async () => {
+    let socket!: FakeSocket;
+    const session = createSession("old", {
+      url: "ws://test",
+      fetchListing: async () => {
+        throw new ApiError(403, "This link has expired");
+      },
+      createSocket: (o) => (socket = new FakeSocket(o.handlers)),
+    });
+    session.start();
+    await vi.waitFor(() => expect(session.connection.store.get().status).toBe("unauthorized"));
+    expect(socket.closed).toBe(true);
+  });
+
+  it("opens a file, shows its text and switches to the editor", async () => {
+    const { session, socket } = await connected();
+    session.openFile("a.py");
+    expect(socket.sent).toContainEqual({ type: "open", path: "a.py", create: false });
+    expect(navigation.get().view).toBe("edit");
+    socket.receive({ type: "opened", path: "a.py", content: "print(1)\n" });
+    expect(session.sync.store.get()).toMatchObject({ path: "a.py", text: "print(1)\n", loaded: true });
+  });
+
+  it("ignores an opened for another file and keeps newer local text", async () => {
+    const { session, socket } = await connected();
+    session.openFile("a.py");
+    socket.receive({ type: "opened", path: "other.py", content: "nope" });
+    session.sync.edit("typed fast");
+    socket.receive({ type: "opened", path: "a.py", content: "old" });
+    expect(session.sync.store.get().text).toBe("typed fast");
+  });
+
+  it("takes PC edits when the phone has none, and keeps the phone's when it has", async () => {
+    vi.useFakeTimers();
+    const { session, socket } = await connected();
+    session.openFile("a.py");
+    socket.receive({ type: "opened", path: "a.py", content: "v1" });
+    socket.receive({ type: "external", path: "a.py", content: "from pc" });
+    expect(session.sync.store.get().text).toBe("from pc");
+
+    session.sync.edit("from phone");
+    socket.receive({ type: "external", path: "a.py", content: "pc again" });
+    expect(session.sync.store.get().text).toBe("from phone");
+  });
+
+  it("creates a file in the last folder and opens it", async () => {
+    const { session, socket } = await connected();
+    session.openFile("leetcode/1.py");
+    vi.mocked(askForPath).mockResolvedValue("leetcode/2.py");
+    await session.createFile();
+    expect(vi.mocked(askForPath).mock.calls[0][0].initial).toBe("leetcode/");
+    expect(session.explorer.hasFile("leetcode/2.py")).toBe(true);
+    expect(socket.sent).toContainEqual({ type: "open", path: "leetcode/2.py", create: true });
+  });
+
+  it("refuses to create a name that exists", async () => {
+    const { session } = await connected();
+    vi.mocked(askForPath).mockResolvedValue(null);
+    await session.createFile();
+    expect(vi.mocked(askForPath).mock.calls[0][0].validate?.("a.py")).toMatch(/already exists/);
+  });
+
+  it("renames the open file: pending edits under the old name first, new ones after renamed", async () => {
+    vi.useFakeTimers();
+    const { session, socket } = await connected();
+    session.openFile("a.py");
+    socket.receive({ type: "opened", path: "a.py", content: "" });
+    session.sync.edit("v1");
+
+    vi.mocked(askForPath).mockResolvedValue("src/b.py");
+    await session.renameFile("a.py");
+    expect(socket.sent.slice(-2)).toEqual([
+      { type: "write", path: "a.py", content: "v1", seq: 1 },
+      { type: "rename", path: "a.py", to: "src/b.py" },
+    ]);
+
+    session.sync.edit("v2");                        // typed while the rename is in flight
+    vi.advanceTimersByTime(WRITE_DELAY_MS * 3);
+    expect(writes(socket)).toHaveLength(1);
+
+    socket.receive({ type: "renamed", from: "a.py", to: "src/b.py" });
+    expect(writes(socket)[1]).toEqual({ type: "write", path: "src/b.py", content: "v2", seq: 2 });
+    expect(session.explorer.store.get().files).toEqual(["leetcode/1.py", "src/b.py"]);
+    expect(session.sync.currentPath()).toBe("src/b.py");
+  });
+
+  it("selects the name without its extension when renaming", async () => {
+    const { session } = await connected();
+    vi.mocked(askForPath).mockResolvedValue(null);
+    await session.renameFile("leetcode/1.py");
+    const request = vi.mocked(askForPath).mock.calls[0][0];
+    expect(request.select).toEqual([9, 10]);
+    expect(request.validate?.("leetcode/1.py")).toMatch(/already the file's name/);
+    expect(request.validate?.("a.py")).toMatch(/already exists/);
+    expect(request.validate?.("LEETCODE/1.py")).toBe("");      // changing only the case is fine
+  });
+
+  it("resumes writing under the old name when the rename fails", async () => {
+    vi.useFakeTimers();
+    const { session, socket } = await connected();
+    session.openFile("a.py");
+    vi.mocked(askForPath).mockResolvedValue("leetcode/1.py");
+    await session.renameFile("a.py");
+    session.sync.edit("x");
+    socket.receive({ type: "error", code: "conflict", message: "A file with that name already exists", op: "rename" });
+    expect(session.pending.rename).toBeNull();
+    expect(writes(socket).at(-1)).toMatchObject({ path: "a.py", content: "x" });
+  });
+
+  it("deletes the open file after confirming, and nothing writes it back", async () => {
+    vi.useFakeTimers();
+    const { session, socket } = await connected();
+    session.openFile("a.py");
+    vi.mocked(askToConfirm).mockResolvedValue(true);
+    await session.deleteFile("a.py");
+    expect(socket.sent.at(-1)).toEqual({ type: "delete", path: "a.py" });
+
+    session.sync.edit("late keystroke");
+    socket.receive({ type: "deleted", path: "a.py" });
+    vi.advanceTimersByTime(WRITE_DELAY_MS * 3);
+    expect(writes(socket)).toEqual([]);
+    expect(session.explorer.hasFile("a.py")).toBe(false);
+    expect(session.sync.currentPath()).toBeNull();
+    expect(navigation.get().view).toBe("files");
+  });
+
+  it("does nothing when the delete is cancelled", async () => {
+    const { session, socket } = await connected();
+    vi.mocked(askToConfirm).mockResolvedValue(false);
+    await session.deleteFile("a.py");
+    expect(socket.sent.some((m) => m.type === "delete")).toBe(false);
+  });
+
+  it("allows one rename or delete at a time", async () => {
+    const { session } = await connected();
+    vi.mocked(askForPath).mockResolvedValue("b.py");
+    await session.renameFile("a.py");
+    await session.deleteFile("leetcode/1.py");
+    expect(askToConfirm).not.toHaveBeenCalled();
+  });
+
+  it("refuses to rename or delete while offline", async () => {
+    const { session, socket } = await connected();
+    socket.drop();
+    await session.renameFile("a.py");
+    await session.deleteFile("a.py");
+    expect(askForPath).not.toHaveBeenCalled();
+    expect(askToConfirm).not.toHaveBeenCalled();
+  });
+
+  it("releases held writes when the connection drops mid-rename", async () => {
+    const { session, socket } = await connected();
+    session.openFile("a.py");
+    vi.mocked(askForPath).mockResolvedValue("b.py");
+    await session.renameFile("a.py");
+    socket.drop();
+    expect(session.pending.rename).toBeNull();
+    expect(session.sync.writesHeld).toBe(false);
+  });
+
+  it("goes offline, then resends offline edits and reopens the file on reconnect", async () => {
+    vi.useFakeTimers();
+    const { session, socket } = await connected();
+    session.openFile("a.py");
+    socket.receive({ type: "opened", path: "a.py", content: "" });
+    socket.drop(5000);
+    expect(session.connection.store.get()).toMatchObject({ status: "offline", retryAt: 5000 });
+
+    session.sync.edit("typed on the train");
+    vi.advanceTimersByTime(WRITE_DELAY_MS);
+    socket.sent = [];
+    socket.open();
+    expect(socket.sent).toEqual([
+      { type: "write", path: "a.py", content: "typed on the train", seq: 1 },
+      { type: "open", path: "a.py", resume: true },
+    ]);
+    expect(session.connection.store.get().status).toBe("online");
+  });
+
+  it("stops talking to an agent with a newer protocol major", async () => {
+    const { session, socket } = await connected();
+    socket.receive({ type: "hello", protocol: "1.0", agent: "2.0.0", root: "tether" });
+    expect(session.connection.store.get().status).toBe("incompatible");
+    expect(socket.closed).toBe(true);
+  });
+
+  it("retries now and reloads a list that failed", async () => {
+    let fail = true;
+    let socket!: FakeSocket;
+    const session = createSession("tok", {
+      url: "ws://test",
+      fetchListing: async () => {
+        if (fail) throw new ApiError(0, "Can't reach your PC");
+        return { root: "p", files: ["x.py"] };
+      },
+      createSocket: (o) => (socket = new FakeSocket(o.handlers)),
+    });
+    session.start();
+    await vi.waitFor(() => expect(session.explorer.store.get().status).toBe("error"));
+    fail = false;
+    session.retry();
+    expect(socket.reconnectNow).toHaveBeenCalled();
+    await vi.waitFor(() => expect(session.explorer.store.get().files).toEqual(["x.py"]));
+  });
+});
