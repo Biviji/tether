@@ -11,7 +11,7 @@ from tests.helpers import TempProjectCase
 class SyncSessionTest(TempProjectCase):
     def setUp(self) -> None:
         super().setUp()
-        self.sync = SyncService(self.file_service())
+        self.sync = SyncService(self.file_service(), agent_version="test")
         self.session = self.sync.new_session()
 
     def touch_later(self, rel: str, content: bytes) -> None:

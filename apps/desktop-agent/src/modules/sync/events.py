@@ -8,6 +8,13 @@ from typing import Any
 
 Event = dict[str, Any]
 
+PROTOCOL_VERSION = "0.2"     # "<major>.<minor>", see the Versions section of PROTOCOL.md
+
+
+def hello(agent: str, root: str) -> Event:
+    """First frame on every connection: which protocol and agent the phone is talking to."""
+    return {"type": "hello", "protocol": PROTOCOL_VERSION, "agent": agent, "root": root}
+
 
 def opened(path: str, content: str) -> Event:
     return {"type": "opened", "path": path, "content": content}

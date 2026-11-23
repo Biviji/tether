@@ -26,8 +26,9 @@ log = get_logger(__name__)
 
 
 class SyncService:
-    def __init__(self, files: FileService):
+    def __init__(self, files: FileService, *, agent_version: str):
         self.files = files
+        self.agent_version = agent_version
         self._known: dict[str, str] = {}     # rel path -> hash of the text the phone has
 
     def new_session(self) -> SyncSession:
@@ -54,6 +55,9 @@ class SyncSession:
         self.open_path: str | None = None
         self._open_mtime: int | None = None
         self._last_seq: dict[str, int] = {}
+
+    def hello(self) -> Event:
+        return events.hello(self._sync.agent_version, self._files.root_name)
 
     # --------------------------------------------------------------- requests
     def open(self, path: str, *, create: bool = False) -> Event:

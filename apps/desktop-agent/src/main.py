@@ -23,7 +23,7 @@ from fastapi import FastAPI
 
 from api.dependencies import Services
 from api.routers import files, health, sync, web
-from config import Settings
+from config import AGENT_VERSION, Settings
 from core.logging import setup_logging
 from infrastructure.filesystem.local_fs import LocalFileSystem
 from infrastructure.filesystem.path_validator import PathValidator
@@ -46,7 +46,7 @@ def build_services(settings: Settings, token: str) -> Services:
         settings=settings,
         auth=AuthService(token),
         files=files_service,
-        sync=SyncService(files_service),
+        sync=SyncService(files_service, agent_version=AGENT_VERSION),
         connections=ConnectionRegistry(),
     )
 

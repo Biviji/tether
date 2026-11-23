@@ -24,6 +24,7 @@ class WebSocketTest(TempProjectCase, unittest.IsolatedAsyncioTestCase):
 
     async def asyncSetUp(self) -> None:
         self.ws = await websockets.connect(self.server.ws)
+        self.hello = await self.recv()           # the agent always speaks first
 
     async def asyncTearDown(self) -> None:
         await self.ws.close()
