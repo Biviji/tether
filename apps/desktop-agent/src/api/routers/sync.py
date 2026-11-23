@@ -45,6 +45,8 @@ async def sync_socket(ws: WebSocket, t: str = "", services: Services = Depends(g
     async def send(event: Event) -> None:
         await ws.send_text(json.dumps(event))
 
+    await send(session.hello())                  # always the first frame (PROTOCOL.md)
+
     async def push_pc_changes() -> None:
         event = session.check_external()
         if event:

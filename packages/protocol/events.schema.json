@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/tether/protocol/events.schema.json",
-  "title": "Tether WebSocket messages (v0.1)",
+  "title": "Tether WebSocket messages (v0.2)",
   "description": "Every frame on /ws is one of these JSON objects. See PROTOCOL.md for the rules around them.",
   "oneOf": [
     { "$ref": "#/$defs/PhoneMessage" },
@@ -81,6 +81,7 @@
     "AgentMessage": {
       "description": "Agent -> phone.",
       "oneOf": [
+        { "$ref": "#/$defs/Hello" },
         { "$ref": "#/$defs/Opened" },
         { "$ref": "#/$defs/Ack" },
         { "$ref": "#/$defs/External" },
@@ -89,6 +90,17 @@
         { "$ref": "#/$defs/Error" },
         { "$ref": "#/$defs/Pong" }
       ]
+    },
+    "Hello": {
+      "type": "object",
+      "description": "First frame on every connection, sent by the agent right after the handshake.",
+      "required": ["type", "protocol", "agent", "root"],
+      "properties": {
+        "type": { "const": "hello" },
+        "protocol": { "type": "string", "pattern": "^[0-9]+[.][0-9]+$", "description": "Protocol version, \"<major>.<minor>\"." },
+        "agent": { "type": "string", "description": "Version of the agent software." },
+        "root": { "type": "string", "description": "Project folder name (not a full path)." }
+      }
     },
     "Opened": {
       "type": "object",

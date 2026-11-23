@@ -16,6 +16,7 @@ files that change on disk; the agent edits those files directly.
 git clone https://github.com/Biviji/tether.git    # once per computer
 cd tether
 .\scripts\dev.ps1 -Project "C:\path\to\project"  # start the agent
+./scripts/dev.sh ~/path/to/project                 # the same on macOS and Linux
 ```
 
 `dev.ps1` updates itself from GitHub on every start (and runs first-time setup if needed),
@@ -69,7 +70,7 @@ tether/
 │       └── package.json        #   test scripts only; no build step
 ├── packages/protocol/          # the phone ↔ agent contract: PROTOCOL.md, events.schema.json, openapi.yaml
 ├── docs/                       # architecture, ADRs, API, security, development
-├── scripts/                    # setup.ps1, dev.ps1, update.ps1
+├── scripts/                    # setup, dev and update (.ps1 for Windows, .sh for macOS and Linux)
 └── .github/workflows/          # backend and frontend tests
 ```
 

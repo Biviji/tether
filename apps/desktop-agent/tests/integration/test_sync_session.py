@@ -11,7 +11,7 @@ from tests.helpers import TempProjectCase
 class SyncSessionTest(TempProjectCase):
     def setUp(self) -> None:
         super().setUp()
-        self.sync = SyncService(self.file_service())
+        self.sync = SyncService(self.file_service(), agent_version="test")
         self.session = self.sync.new_session()
 
     def touch_later(self, rel: str, content: bytes) -> None:
@@ -20,6 +20,10 @@ class SyncSessionTest(TempProjectCase):
         path.write_bytes(content)
         future = time.time() + 5
         os.utime(path, (future, future))
+
+    def test_hello_names_the_protocol_agent_and_project(self) -> None:
+        self.assertEqual(self.session.hello(),
+                         {"type": "hello", "protocol": "0.2", "agent": "test", "root": self.root.name})
 
     def test_open_create_write_and_ack(self) -> None:
         opened = self.session.open("new/file.py", create=True)

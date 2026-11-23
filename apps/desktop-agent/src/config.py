@@ -15,6 +15,8 @@ import os
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+AGENT_VERSION = "0.1.0"                                   # keep in step with pyproject.toml
+
 AGENT_DIR = Path(__file__).resolve().parent.parent        # apps/desktop-agent
 DEFAULT_WEB_DIR = AGENT_DIR.parent / "mobile-web"          # apps/mobile-web
 DEFAULT_TOKEN_FILE = Path.home() / ".remote-ide" / "token"

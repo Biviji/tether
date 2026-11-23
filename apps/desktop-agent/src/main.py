@@ -13,15 +13,17 @@ Usage (from apps/desktop-agent):
 from __future__ import annotations
 
 import argparse
+import io
 import sys
 from pathlib import Path
+from typing import TextIO
 
 import uvicorn
 from fastapi import FastAPI
 
 from api.dependencies import Services
 from api.routers import files, health, sync, web
-from config import Settings
+from config import AGENT_VERSION, Settings
 from core.logging import setup_logging
 from infrastructure.filesystem.local_fs import LocalFileSystem
 from infrastructure.filesystem.path_validator import PathValidator
@@ -44,7 +46,7 @@ def build_services(settings: Settings, token: str) -> Services:
         settings=settings,
         auth=AuthService(token),
         files=files_service,
-        sync=SyncService(files_service),
+        sync=SyncService(files_service, agent_version=AGENT_VERSION),
         connections=ConnectionRegistry(),
     )
 
@@ -68,15 +70,23 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def print_qr(url: str) -> None:
+def print_qr(url: str, out: TextIO | None = None) -> None:
+    out = out or sys.stdout
     try:
         import qrcode
     except ImportError:
-        print("  (pip install qrcode to get a scannable QR code here)")
+        print("  (pip install qrcode to get a scannable QR code here)", file=out)
         return
     qr = qrcode.QRCode(border=1)
     qr.add_data(url)
-    qr.print_ascii(invert=True)
+    art = io.StringIO()
+    qr.print_ascii(out=art, invert=True)
+    try:
+        out.write(art.getvalue())
+    except UnicodeEncodeError:
+        # A console or log file that can't encode block characters (e.g. cp1252):
+        # the link above still works, so never let the QR code stop the agent.
+        print("  (this console can't draw the QR code; open the link above instead)", file=out)
 
 
 def main(argv: list[str] | None = None) -> None:
