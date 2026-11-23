@@ -13,7 +13,7 @@ const COPY: Record<Reason, { title: string; text: string; steps: Array<[string, 
     steps: [
       ["Start the agent", "In the tether folder run scripts\\dev.ps1 (Windows) or scripts/dev.sh."],
       ["Scan the QR code", "It appears in the terminal. Your phone and PC must be on the same Wi-Fi."],
-      ["Keep this tab", "Or add it to your home screen so it opens like an app."],
+      ["Add it to your home screen", "From the page the link opens, so the icon remembers it. Opened from an old icon? Remove it and add it again from the link."],
     ],
   },
   unauthorized: {

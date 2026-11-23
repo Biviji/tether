@@ -1,8 +1,12 @@
 /**
- * The secret link token. The pairing link opens the app as /?t=<token>; the app reads it
- * once, keeps it in memory (and sessionStorage, so a reload in the same tab still works),
- * then removes it from the address bar so it doesn't sit in history, screenshots or a
- * shared URL. Everything that talks to the agent asks this module for it.
+ * The secret link token. The pairing link opens the app as /?t=<token>.
+ *
+ * The token stays in the address bar on purpose: "Add to Home Screen" saves the URL that
+ * is showing, and an iPhone home-screen app has storage of its own, separate from
+ * Safari's, so the saved URL is the only way the token reaches it. It is also kept in
+ * localStorage, so the app still has it when opened without one (and then puts it back
+ * into the address bar, so that page can be saved correctly too).
+ * Everything that talks to the agent asks this module for it.
  */
 
 const STORAGE_KEY = "tether.token";
@@ -12,7 +16,7 @@ let token: string | null = null;
 
 function readStorage(): string | null {
   try {
-    return window.sessionStorage.getItem(STORAGE_KEY);
+    return window.localStorage.getItem(STORAGE_KEY);
   } catch {
     return null;                       // private mode, blocked storage
   }
@@ -20,16 +24,16 @@ function readStorage(): string | null {
 
 function writeStorage(value: string | null): void {
   try {
-    if (value === null) window.sessionStorage.removeItem(STORAGE_KEY);
-    else window.sessionStorage.setItem(STORAGE_KEY, value);
+    if (value === null) window.localStorage.removeItem(STORAGE_KEY);
+    else window.localStorage.setItem(STORAGE_KEY, value);
   } catch {
-    // Memory is enough for this page's lifetime.
+    // Memory and the address bar are enough for this page's lifetime.
   }
 }
 
 /**
  * Call once on start-up. Takes the token from the URL if present (a fresh link wins over
- * a stored one), otherwise from sessionStorage. Returns it, or null when there is none.
+ * a stored one), otherwise from storage. Returns it, or null when there is none.
  */
 export function initToken(location: Location = window.location, history: History = window.history): string | null {
   const url = new URL(location.href);
@@ -37,10 +41,12 @@ export function initToken(location: Location = window.location, history: History
   if (fromUrl) {
     token = fromUrl;
     writeStorage(fromUrl);
-    url.searchParams.delete(PARAM);
+    return token;
+  }
+  token = readStorage();
+  if (token) {
+    url.searchParams.set(PARAM, token);
     history.replaceState(history.state, "", url.pathname + url.search + url.hash);
-  } else {
-    token = readStorage();
   }
   return token;
 }
