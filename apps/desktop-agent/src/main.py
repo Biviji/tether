@@ -9,6 +9,7 @@ Usage (from apps/desktop-agent):
     python src/main.py /path/to/your/project
     python src/main.py .                      # current folder
     python src/main.py . --new-token          # invalidate old phone links
+    python src/main.py . --legacy-web         # serve the old apps/mobile-web page
 """
 from __future__ import annotations
 
@@ -56,7 +57,7 @@ def create_app(settings: Settings, token: str) -> FastAPI:
     app.state.services = build_services(settings, token)
     for router in (health.router, files.router, sync.router, web.router):
         app.include_router(router)
-    web.mount_assets(app, settings.web_dir)
+    web.mount_web(app, settings)           # last: the frontend's catch-all must not shadow the API
     return app
 
 
@@ -67,6 +68,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--port", type=int, help="Port to listen on (default 8765, env TETHER_PORT)")
     parser.add_argument("--host", help="Interface to listen on (default all, env TETHER_HOST)")
     parser.add_argument("--new-token", action="store_true", help="Generate a new secret link")
+    parser.add_argument("--legacy-web", action="store_true",
+                        help="Serve the old apps/mobile-web page instead of the apps/web build (env TETHER_LEGACY_WEB=1)")
     return parser.parse_args(argv)
 
 
@@ -96,9 +99,11 @@ def main(argv: list[str] | None = None) -> None:
     project = Path(args.project).expanduser()
     if not project.is_dir():
         sys.exit(f"Not a folder: {project}")
-    settings = Settings.from_env(project).with_overrides(host=args.host, port=args.port)
-    if not (settings.web_dir / "index.html").exists():
-        sys.exit(f"Phone frontend missing: {settings.web_dir / 'index.html'}")
+    settings = Settings.from_env(project).with_overrides(
+        host=args.host, port=args.port, legacy_web=True if args.legacy_web else None)
+    missing = web.frontend_missing(settings)
+    if missing:
+        sys.exit(missing)
 
     token = load_or_create_token(settings.token_file, rotate=args.new_token)
     pairing = build_pairing(LanTransport(), settings.port, token)
