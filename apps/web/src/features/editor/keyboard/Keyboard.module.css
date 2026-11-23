@@ -1,0 +1,117 @@
+/* Boards: Main and Letters (.key, .key.lb, .key.hot, .key.lp, the panel around them). */
+
+.keyboard {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  background: var(--color-panel);
+  touch-action: none;                 /* no scrolling or zooming from the keys */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.row {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.inset {
+  padding: 0 var(--size-key-inset);
+}
+
+.key {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  flex: 1;
+  min-width: 0;
+  height: var(--size-key);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-key);
+  background-color: var(--color-key);
+  box-shadow: 0 2px 0 var(--color-drop);
+  font-family: var(--font-code);
+  font-size: var(--font-size-key);
+  color: var(--color-text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Grain over every key. */
+.key::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-image: var(--tex-grain);
+  background-size: var(--tex-grain-size);
+  opacity: var(--grain-opacity);
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+.down {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--color-drop);
+  filter: brightness(1.25);
+}
+
+.word {
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-soft);
+  background-image: var(--tex-stripes);
+}
+
+.arrow {
+  background-image: var(--tex-ripple), var(--tex-sheen);
+}
+
+.space {
+  background-color: var(--color-card);
+  background-image: var(--tex-ripple);
+  box-shadow: inset 0 0 0 1px var(--color-border-key);
+}
+
+.hot {
+  background-color: var(--color-accent);
+  background-image: var(--tex-ripple-hot);
+  box-shadow: 0 2px 0 var(--color-accent-drop);
+  color: var(--color-on-accent);
+  font-size: var(--font-size-label);
+}
+
+.hot.down {
+  box-shadow: 0 1px 0 var(--color-accent-drop);
+}
+
+.shiftOn {
+  background-color: var(--color-accent-tile);
+  color: var(--color-accent-3);
+  box-shadow: inset 0 0 0 1px var(--color-accent-a28), 0 2px 0 var(--color-drop);
+}
+
+/* Long-press character: the board's dot, here showing what it types. */
+.alt {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-2);
+  font-family: var(--font-code);
+  font-size: var(--font-size-alt);
+  line-height: 1;
+  color: var(--color-faint);
+}
+
+.down .alt {
+  color: var(--color-accent-3);
+}

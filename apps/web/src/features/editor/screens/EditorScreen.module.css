@@ -1,4 +1,4 @@
-/* Board: Main (path row, code area, .key row). */
+/* Board: Main (path row, code area, status); the keyboard lives in ../keyboard. */
 
 .screen {
   display: flex;
@@ -8,7 +8,7 @@
 }
 
 .pathRow {
-  height: var(--size-toolbar);
+  height: var(--size-bar);
   flex: none;
   display: flex;
   align-items: center;
@@ -33,8 +33,24 @@
   color: var(--color-text);
 }
 
+.codeWrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* Board: the Smart backspace hint in the corner of the code area on Main. */
+.hint {
+  position: absolute;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  pointer-events: none;
+}
+
 .code {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   margin: 0;
   padding: var(--space-4) var(--space-6);
@@ -69,67 +85,6 @@
 
 .pending {
   color: var(--color-accent-3);
-}
-
-.keys {
-  flex: none;
-  display: flex;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  overflow-x: auto;
-  background: var(--color-panel);
-  scrollbar-width: none;
-}
-
-.key {
-  all: unset;
-  box-sizing: border-box;
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  flex: none;
-  min-width: var(--size-key-min);
-  height: var(--size-key);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-key);
-  background-color: var(--color-key);
-  box-shadow: 0 2px 0 var(--color-drop);
-  font-family: var(--font-code);
-  font-size: var(--font-size-key);
-  color: var(--color-text);
-  cursor: pointer;
-  user-select: none;
-  touch-action: manipulation;
-}
-
-.key::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background-image: var(--tex-grain);
-  background-size: var(--tex-grain-size);
-  opacity: var(--grain-opacity);
-  mix-blend-mode: overlay;
-  pointer-events: none;
-}
-
-.key:active {
-  transform: translateY(1px);
-  box-shadow: 0 1px 0 var(--color-drop);
-}
-
-.keyWide {
-  padding: 0 var(--space-6);
-  background-image: var(--tex-stripes);
-  font-family: var(--font-ui);
-  font-size: var(--font-size-ui);
-  font-weight: var(--weight-medium);
-  color: var(--color-text-soft);
 }
 
 .link {

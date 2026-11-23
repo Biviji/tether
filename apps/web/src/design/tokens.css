@@ -156,6 +156,7 @@
   --font-size-button-lg: 15px;
   --font-size-input: 15.5px;
   --font-size-key: 16px;
+  --font-size-alt: 9px;             /* long-press character in a key corner */
   --font-size-code-input: 14px;     /* the plain textarea editor; CodeMirror uses --font-size-code */
   --font-size-code-input: 14px;      /* the plain textarea editor (CodeMirror uses --font-size-code) */
   --font-size-heading: 20px;
@@ -205,6 +206,9 @@
   --size-button-lg: 46px;
   --size-key: 44px;
   --size-key-min: 40px;
+  --size-key-inset: 18px;           /* the indented middle row of Letters */
+  --size-editor-toolbar: 44px;
+  --size-toolbar-button: 36px;
   --size-input: 54px;
   --size-nav: 66px;
   --nav-pad-top: 7px;

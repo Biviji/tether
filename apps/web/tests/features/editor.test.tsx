@@ -74,7 +74,7 @@ describe("Editor screen", () => {
     sync.startSession("leetcode/two_sum.py");
     render(<EditorScreen {...props} />);
     expect(screen.getByRole("textbox", { name: "File contents" })).toBeDisabled();       // until opened arrives
-    expect(screen.getByRole("status")).toHaveTextContent("opening…");
+    expect(screen.getByText("opening…")).toBeInTheDocument();
 
     act(() => sync.replaceText("class Solution:\n"));
     const box = screen.getByRole("textbox", { name: "File contents" }) as HTMLTextAreaElement;
@@ -107,17 +107,45 @@ describe("Editor screen", () => {
     expect(props.onDelete).toHaveBeenCalledWith("leetcode/two_sum.py");
   });
 
-  it("types code keys without stealing the focus", () => {
+  it("hides the phone keyboard and types with Tether's own, keeping the focus", () => {
     const { sync, props } = setup();
     sync.startSession("a.py");
     act(() => sync.replaceText(""));
     render(<EditorScreen {...props} />);
-    const box = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const box = screen.getByRole("textbox", { name: "File contents" }) as HTMLTextAreaElement;
+    expect(box).toHaveAttribute("inputmode", "none");
     box.focus();
-    fireEvent.pointerDown(screen.getByRole("button", { name: "(" }));
-    fireEvent.pointerDown(screen.getByRole("button", { name: "Indent" }));
-    expect(box.value).toBe("(    ");
+    for (const name of ["(", "Indent"]) {
+      fireEvent.pointerDown(screen.getByRole("button", { name }), { clientX: 0 });
+      fireEvent.pointerUp(screen.getByRole("button", { name }));
+    }
+    expect(box.value).toBe("(    )");
     expect(box).toHaveFocus();
-    expect(sync.store.get().text).toBe("(    ");
+    expect(sync.store.get().text).toBe("(    )");
+  });
+
+  it("shows the smart backspace hint when it removes an indent level", () => {
+    const { sync, props } = setup();
+    sync.startSession("a.py");
+    act(() => sync.replaceText("if x:\n        "));
+    render(<EditorScreen {...props} />);
+    const box = screen.getByRole("textbox", { name: "File contents" }) as HTMLTextAreaElement;
+    box.setSelectionRange(box.value.length, box.value.length);
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Smart backspace" }), { clientX: 0 });
+    fireEvent.pointerUp(screen.getByRole("button", { name: "Smart backspace" }));
+    expect(box.value).toBe("if x:\n    ");
+    expect(screen.getAllByRole("status").some((s) => s.textContent?.includes("Blank indent: back one level"))).toBe(true);
+  });
+
+  it("saves now from the toolbar", () => {
+    const send = vi.fn(() => true);
+    const sync = createSyncStore({ send, isReady: () => true });
+    sync.startSession("a.py");
+    act(() => sync.replaceText(""));
+    render(<EditorScreen sync={sync} online project={null} onRename={vi.fn()} onDelete={vi.fn()} onBrowse={vi.fn()} />);
+    fireEvent.input(screen.getByRole("textbox", { name: "File contents" }), { target: { value: "x" } });
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Save" }));
+    expect(send).toHaveBeenCalledWith({ type: "write", path: "a.py", content: "x", seq: 1 });
+    expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
   });
 });

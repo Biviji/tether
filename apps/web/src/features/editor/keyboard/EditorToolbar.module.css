@@ -1,0 +1,60 @@
+/* Board: .tb row on Main and Letters. */
+
+.toolbar {
+  flex: none;
+  height: var(--size-editor-toolbar);
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-5);
+  background: var(--color-bg);
+}
+
+.button {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  flex: 1;
+  height: var(--size-toolbar-button);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-key);
+  background-color: var(--color-surface);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-soft);
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-image: var(--tex-grain);
+  background-size: var(--tex-grain-size);
+  opacity: var(--grain-opacity);
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+.button:active:not(:disabled) {
+  filter: brightness(1.25);
+}
+
+.button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.hot {
+  background-color: var(--color-accent);
+  background-image: var(--tex-ripple-hot);
+  color: var(--color-on-accent);
+}

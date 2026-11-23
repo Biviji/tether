@@ -1,23 +1,23 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { EmptyState } from "@/components/EmptyState";
 import { IconButton } from "@/components/IconButton";
+import { Toast } from "@/components/Toast";
 import { cx } from "@/components/cx";
 import { baseName, dirName } from "@/core/paths";
 import { useStore } from "@/core/store/createStore";
 import { RenameIcon, TrashIcon } from "@/design/icons";
-import { caretPosition, INDENT, insert, outdent, smartEnter, straightenQuotes, undo } from "../commands";
+import {
+  caretPosition, duplicateLine, indent, insert, INDENT, keepCaretVisible, moveCaret, outdent, redo,
+  smartBackspace, smartEnter, straightenQuotes, typeChar, undo,
+} from "../commands";
+import { EditorToolbar, type ToolbarAction } from "../keyboard/EditorToolbar";
+import { Keyboard, type KeyboardProps } from "../keyboard/Keyboard";
 import type { SyncStore } from "../store";
 import styles from "./EditorScreen.module.css";
 
-/** The old keybar's keys; the Main and Letters keyboards arrive with CodeMirror in step 1.4. */
-const KEYS: Array<{ key: string; label?: string; aria?: string; wide?: boolean }> = [
-  { key: "tab", label: "Tab", aria: "Indent", wide: true },
-  { key: "outdent", label: "S-Tab", aria: "Outdent", wide: true },
-  ..."()[]{}:;=\"'#_<>".split("").map((key) => ({ key })),
-  { key: "undo", label: "Undo", wide: true },
-];
+const HINT_MS = 1600;
 
 export interface EditorScreenProps {
   sync: SyncStore;
@@ -28,11 +28,16 @@ export interface EditorScreenProps {
   onBrowse: () => void;
 }
 
-/** Board: Main (path row, code area, key row). */
+/**
+ * Board: Main / Letters. The code area takes no input from the phone's own keyboard
+ * (inputMode="none"): everything is typed on Tether's keyboard below it, which knows
+ * about code. A hardware keyboard still works.
+ */
 export function EditorScreen({ sync, online, project, onRename, onDelete, onBrowse }: EditorScreenProps) {
   const { path, text, version, unsaved, loaded } = useStore(sync.store);
   const area = useRef<HTMLTextAreaElement>(null);
   const [caret, setCaret] = useState({ line: 1, column: 1 });
+  const [hint, setHint] = useState<{ id: number; tag: string; text: string } | null>(null);
 
   // Text replaced from outside (opened, a PC edit): redraw, keeping the caret and scroll.
   useLayoutEffect(() => {
@@ -45,6 +50,12 @@ export function EditorScreen({ sync, online, project, onRename, onDelete, onBrow
     // Only on replacements; local typing already put this text in the textarea.
   }, [version]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (!hint) return;
+    const timer = setTimeout(() => setHint(null), HINT_MS);
+    return () => clearTimeout(timer);
+  }, [hint]);
+
   if (!path) {
     return (
       <EmptyState title="Nothing open" actions={<button className={styles.link} onClick={onBrowse}>Browse files</button>}>
@@ -53,11 +64,51 @@ export function EditorScreen({ sync, online, project, onRename, onDelete, onBrow
     );
   }
 
+  const show = (tag: string, message: string) => setHint((h) => ({ id: (h?.id ?? 0) + 1, tag, text: message }));
   const updateCaret = () => {
     const el = area.current;
     if (el) setCaret(caretPosition(el.value, el.selectionStart));
   };
+  /** Run a command on the code area; edits reach the store through its input event. */
+  const run = (command: (el: HTMLTextAreaElement) => void) => {
+    const el = area.current;
+    if (!el || el.disabled) return;
+    command(el);
+    keepCaretVisible(el);
+    updateCaret();
+  };
 
+  const onType: KeyboardProps["onType"] = (typed) => run((el) => (typed.length === 1 ? typeChar(el, typed) : insert(el, typed)));
+  const onAction: KeyboardProps["onAction"] = (action) => {
+    switch (action) {
+      case "tab":
+        return run(indent);
+      case "outdent":
+        return run(outdent);
+      case "enter":
+        return run(smartEnter);
+      case "dup":
+        return run(duplicateLine);
+      case "backspace":
+        return run((el) => {
+          if (smartBackspace(el) === "indent") show("Smart ⌫", "Blank indent: back one level");
+        });
+      case "left":
+      case "right":
+      case "up":
+      case "down":
+        return run((el) => moveCaret(el, action));
+    }
+  };
+  const onMoveCaret = (by: number) => run((el) => moveCaret(el, by < 0 ? "left" : "right", Math.abs(by)));
+  const onToolbar = (action: ToolbarAction) => {
+    if (action === "undo") return run(undo);
+    if (action === "redo") return run(redo);
+    sync.flushNow();
+    show("Save", online ? "Sent to your PC" : "Saved here, sends when the PC is back");
+  };
+
+  // A hardware keyboard (or a desktop browser) types as usual, with the same smart keys.
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing) return;
     const el = event.currentTarget;
@@ -69,17 +120,6 @@ export function EditorScreen({ sync, online, project, onRename, onDelete, onBrow
       if (event.shiftKey) outdent(el);
       else insert(el, INDENT);
     }
-  };
-
-  // Pointer down + preventDefault keeps the phone keyboard open and the focus in the code.
-  const onKey = (key: string) => (event: PointerEvent<HTMLButtonElement>) => {
-    event.preventDefault();
-    const el = area.current;
-    if (!el) return;
-    if (key === "tab") insert(el, INDENT);
-    else if (key === "outdent") outdent(el);
-    else if (key === "undo") undo(el);
-    else insert(el, key);
   };
 
   const syncLabel = !loaded ? "opening…" : !unsaved ? "✓ on PC" : online ? "saving…" : "offline, will sync";
@@ -101,45 +141,41 @@ export function EditorScreen({ sync, online, project, onRename, onDelete, onBrow
         </IconButton>
       </div>
 
-      <textarea
-        ref={area}
-        className={styles.code}
-        defaultValue={text}
-        aria-label="File contents"
-        wrap="off"
-        autoCapitalize="off"
-        autoComplete="off"
-        autoCorrect="off"
-        spellCheck={false}
-        disabled={!loaded}
-        onKeyDown={onKeyDown}
-        onInput={(e) => {
-          straightenQuotes(e.currentTarget, path);
-          sync.edit(e.currentTarget.value);
-          updateCaret();
-        }}
-        onSelect={updateCaret}
-      />
+      <div className={styles.codeWrap}>
+        <textarea
+          ref={area}
+          className={styles.code}
+          defaultValue={text}
+          aria-label="File contents"
+          inputMode="none"
+          wrap="off"
+          autoCapitalize="off"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          disabled={!loaded}
+          onKeyDown={onKeyDown}
+          onInput={(e) => {
+            straightenQuotes(e.currentTarget, path);
+            sync.edit(e.currentTarget.value);
+            updateCaret();
+          }}
+          onSelect={updateCaret}
+        />
+        {hint && (
+          <div className={styles.hint}>
+            <Toast key={hint.id} tag={hint.tag} message={hint.text} />
+          </div>
+        )}
+      </div>
 
       <div className={styles.status}>
         <span>Ln {caret.line}, Col {caret.column}</span>
         <span className={cx(unsaved && styles.pending)} role="status">{syncLabel}</span>
       </div>
 
-      <div className={styles.keys} role="toolbar" aria-label="Code keys">
-        {KEYS.map(({ key, label, aria, wide }) => (
-          <button
-            key={key}
-            type="button"
-            tabIndex={-1}
-            className={cx(styles.key, wide && styles.keyWide)}
-            aria-label={aria ?? label ?? key}
-            onPointerDown={onKey(key)}
-          >
-            {label ?? key}
-          </button>
-        ))}
-      </div>
+      <EditorToolbar onAction={onToolbar} />
+      <Keyboard onType={onType} onAction={onAction} onMoveCaret={onMoveCaret} />
     </section>
   );
 }
