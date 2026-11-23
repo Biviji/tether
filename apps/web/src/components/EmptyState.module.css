@@ -1,0 +1,36 @@
+/* Board: NoComputer and Offline (centred illustration, title, muted text). */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: var(--space-10) var(--space-8) 0;
+}
+
+.title {
+  margin: var(--space-8) 0 0;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-title);
+  line-height: var(--line-height-title);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-title);
+  color: var(--color-text);
+}
+
+.text {
+  margin: var(--space-5) 0 0;
+  max-width: 32ch;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  color: var(--color-muted);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  margin-top: var(--space-9);
+}

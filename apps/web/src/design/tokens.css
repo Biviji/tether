@@ -104,6 +104,8 @@
   --font-size-title: 24px;
   --line-height-code: 20px;
   --line-height-body: 1.6;
+  --line-height-title: 1.2;
+  --tracking-title: -0.01em;
   --tracking-pill: 0.09em;
   --tracking-label: 0.06em;
   --tracking-nav: 0.04em;
@@ -144,6 +146,8 @@
   --size-key: 44px;
   --size-input: 54px;
   --size-nav: 66px;
+  --nav-pad-top: 7px;
+  --nav-pad-bottom: 9px;
   --size-icon: 18px;
   --size-icon-nav: 22px;
   --size-toggle-w: 44px;
