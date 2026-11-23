@@ -43,6 +43,9 @@
   color: var(--color-text);
   cursor: pointer;
   white-space: nowrap;
+  touch-action: none;                 /* on the key itself: all: unset cleared it */
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Grain over every key. */

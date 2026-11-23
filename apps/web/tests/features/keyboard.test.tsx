@@ -30,8 +30,9 @@ describe("Keyboard", () => {
   }
   const key = (name: string) => screen.getByRole("button", { name });
   const tap = (name: string) => {
-    fireEvent.pointerDown(key(name), { clientX: 0 });
-    fireEvent.pointerUp(key(name));
+    const el = key(name);                 // the same element: Abc swaps the layout on touch-down
+    fireEvent.pointerDown(el, { clientX: 0 });
+    fireEvent.pointerUp(el);
   };
 
   it("starts on the code keys and types on tap", () => {
@@ -101,6 +102,75 @@ describe("Keyboard", () => {
 
     tap("Code keys");
     expect(screen.getByRole("group", { name: "Code keys" })).toBeInTheDocument();
+  });
+
+  describe("on iOS Safari, which often ends a touch with pointercancel", () => {
+    it("switches layout as soon as Abc is touched, without waiting for the finger to lift", () => {
+      setup();
+      fireEvent.pointerDown(key("Letters"), { clientX: 0 });
+      expect(screen.getByRole("group", { name: "Letter keys" })).toBeInTheDocument();
+    });
+
+    it("ignores the echo click that lands on Code after Abc swapped the layout", () => {
+      setup();
+      const abc = key("Letters");
+      fireEvent.pointerDown(abc, { clientX: 0 });
+      fireEvent.pointerUp(abc);
+      fireEvent.click(key("Code keys"));               // same spot, new key
+      expect(screen.getByRole("group", { name: "Letter keys" })).toBeInTheDocument();
+    });
+
+    it("still types a long-press key whose touch was cancelled", () => {
+      const props = setup();
+      fireEvent.pointerDown(key("="), { clientX: 0 });
+      fireEvent.pointerCancel(key("="));
+      expect(props.onType.mock.calls).toEqual([["="]]);
+    });
+
+    it("types only the corner character when a long press ends in a cancel", () => {
+      const props = setup();
+      fireEvent.pointerDown(key("="), { clientX: 0 });
+      act(() => vi.advanceTimersByTime(LONG_PRESS_MS));
+      fireEvent.pointerCancel(key("="));
+      expect(props.onType.mock.calls).toEqual([["+"]]);
+    });
+
+    it("finishes on the click when neither pointerup nor pointercancel came", () => {
+      const props = setup();
+      fireEvent.pointerDown(key("="), { clientX: 0 });
+      fireEvent.click(key("="));
+      expect(props.onType.mock.calls).toEqual([["="]]);
+    });
+
+    it("never presses twice for one tap", () => {
+      const props = setup();
+      fireEvent.pointerDown(key("("), { clientX: 0 });
+      fireEvent.pointerUp(key("("));
+      fireEvent.click(key("("));
+      expect(props.onType.mock.calls).toEqual([["("]]);
+    });
+
+    it("stops a held backspace when its touch is cancelled", () => {
+      const props = setup();
+      fireEvent.pointerDown(key("Smart backspace"), { clientX: 0 });
+      fireEvent.pointerCancel(key("Smart backspace"));
+      act(() => vi.advanceTimersByTime(2000));
+      expect(props.onAction).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the native touch from reaching the browser", () => {
+      setup();
+      const touch = new Event("touchstart", { bubbles: true, cancelable: true });
+      key("(").dispatchEvent(touch);
+      expect(touch.defaultPrevented).toBe(true);
+    });
+  });
+
+  it("works from a screen reader or hardware keyboard (click only)", () => {
+    const props = setup();
+    fireEvent.click(key("Letters"));
+    fireEvent.click(key("q"));
+    expect(props.onType).toHaveBeenCalledWith("q");
   });
 
   it("has digits on a long press of the top letter row", () => {

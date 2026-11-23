@@ -9,6 +9,8 @@ export const LONG_PRESS_MS = 400;
 export const REPEAT_DELAY_MS = 400;
 export const REPEAT_EVERY_MS = 60;
 export const DRAG_STEP_PX = 12;                // finger travel per caret step on the space key
+/** A click this soon after a touch on the keyboard is the browser's echo of that touch. */
+export const GHOST_CLICK_MS = 700;
 
 type Shift = "off" | "once" | "lock";
 type EditAction = Exclude<KeyAction, "shift" | "letters" | "code" | "space">;
@@ -29,7 +31,30 @@ export function Keyboard({ onType, onAction, onMoveCaret }: KeyboardProps) {
   const [layout, setLayout] = useState<"code" | "letters">("code");
   const [shift, setShift] = useState<Shift>("off");
   const lastShiftTap = useRef(0);
+  /** When a pointer last went down on any key. Shared, because the echo click of a touch
+   *  lands on whatever key is under the finger by then: after Abc that is Code. */
+  const lastPointerAt = useRef(-Infinity);
+  const pointer = {
+    mark: () => {
+      lastPointerAt.current = Date.now();
+    },
+    wasRecent: () => Date.now() - lastPointerAt.current < GHOST_CLICK_MS,
+  };
+  const root = useRef<HTMLDivElement>(null);
   const rows = layout === "code" ? CODE_LAYOUT : LETTERS_LAYOUT;
+
+  // iOS Safari only leaves a touch alone (no zoom, scroll, focus change or pointercancel)
+  // when touchstart is prevented, and React's touch listeners are passive, so add it here.
+  // Pointer events still arrive. The old v0.1 keybar did the same.
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const stopNative = (e: TouchEvent) => {
+      if ((e.target as Element).closest("button")) e.preventDefault();
+    };
+    el.addEventListener("touchstart", stopNative, { passive: false });
+    return () => el.removeEventListener("touchstart", stopNative);
+  }, []);
 
   const type = (text: string) => {
     const upper = shift !== "off" && /^[a-z]$/.test(text);
@@ -61,7 +86,7 @@ export function Keyboard({ onType, onAction, onMoveCaret }: KeyboardProps) {
   };
 
   return (
-    <div className={styles.keyboard} role="group" aria-label={layout === "code" ? "Code keys" : "Letter keys"} data-layout={layout}>
+    <div ref={root} className={styles.keyboard} role="group" aria-label={layout === "code" ? "Code keys" : "Letter keys"} data-layout={layout}>
       {rows.map((row, r) => (
         <div key={r} className={cx(styles.row, layout === "letters" && INSET_ROWS.has(r) && styles.inset)}>
           {row.map((key) => (
@@ -73,6 +98,7 @@ export function Keyboard({ onType, onAction, onMoveCaret }: KeyboardProps) {
               onPress={press}
               onAlt={(text) => onType(text)}
               onDrag={key.action === "space" ? onMoveCaret : undefined}
+              pointer={pointer}
             />
           ))}
         </div>
@@ -81,13 +107,14 @@ export function Keyboard({ onType, onAction, onMoveCaret }: KeyboardProps) {
   );
 }
 
-function Key({ spec, shifted, shiftState, onPress, onAlt, onDrag }: {
+function Key({ spec, shifted, shiftState, onPress, onAlt, onDrag, pointer }: {
   spec: KeySpec;
   shifted: boolean;
   shiftState?: Shift;
   onPress: (key: KeySpec) => void;
   onAlt: (text: string) => void;
   onDrag?: (by: number) => void;
+  pointer: { mark: () => void; wasRecent: () => boolean };
 }) {
   const gesture = useRef<{
     timers: Array<ReturnType<typeof setTimeout> | ReturnType<typeof setInterval>>;
@@ -96,28 +123,47 @@ function Key({ spec, shifted, shiftState, onPress, onAlt, onDrag }: {
     stepped: number;
   } | null>(null);
   const [down, setDown] = useState(false);
+  // Only keys with a long press or a drag have to wait for the finger to lift.
+  const waits = Boolean(spec.alt || onDrag);
 
-  const stop = () => {
-    gesture.current?.timers.forEach((t) => clearTimeout(t as ReturnType<typeof setTimeout>));
-    setDown(false);
-  };
-  useEffect(() => () => gesture.current?.timers.forEach((t) => clearTimeout(t as ReturnType<typeof setTimeout>)), []);
+  const clearTimers = (g: typeof gesture.current) =>
+    g?.timers.forEach((t) => clearTimeout(t as ReturnType<typeof setTimeout>));
+  useEffect(() => () => clearTimers(gesture.current), []);
 
   const onPointerDown = (e: PointerEvent<HTMLButtonElement>) => {
     e.preventDefault();                                  // keep focus and caret in the code
     e.currentTarget.setPointerCapture?.(e.pointerId);
+    pointer.mark();
     const g = { timers: [] as Array<ReturnType<typeof setTimeout>>, longPressed: false, startX: e.clientX, stepped: 0 };
     gesture.current = g;
     setDown(true);
     if (spec.repeat) {
       onPress(spec);
       g.timers.push(setTimeout(() => g.timers.push(setInterval(() => onPress(spec), REPEAT_EVERY_MS)), REPEAT_DELAY_MS));
+    } else if (!waits) {
+      onPress(spec);                                     // act at once: don't depend on pointerup
     } else if (spec.alt) {
       g.timers.push(setTimeout(() => {
         g.longPressed = true;
         onAlt(spec.alt!);
       }, LONG_PRESS_MS));
     }
+  };
+
+  /**
+   * The press is over. iOS Safari often ends a touch on a button with pointercancel
+   * instead of pointerup, so both finish the press the same way: a key that waited acts
+   * now, unless its long press or drag already did something.
+   */
+  const finish = () => {
+    const g = gesture.current;
+    clearTimers(g);
+    setDown(false);
+    if (!g) return;
+    gesture.current = null;
+    if (!waits || g.longPressed) return;                // already acted
+    if (onDrag && g.stepped !== 0) return;               // it was a drag, not a tap
+    onPress(spec);
   };
 
   const onPointerMove = (e: PointerEvent<HTMLButtonElement>) => {
@@ -130,13 +176,12 @@ function Key({ spec, shifted, shiftState, onPress, onAlt, onDrag }: {
     }
   };
 
-  const onPointerUp = () => {
-    const g = gesture.current;
-    stop();
-    if (!g) return;
-    gesture.current = null;
-    if (spec.repeat || g.longPressed) return;            // already acted
-    if (onDrag && g.stepped !== 0) return;               // it was a drag, not a tap
+  /** Last resort, and the only path for keyboard or screen-reader activation. */
+  const onClick = () => {
+    if (pointer.wasRecent()) {
+      if (gesture.current) finish();                     // the pointer never said it ended
+      return;                                            // otherwise: an echo, already handled
+    }
     onPress(spec);
   };
 
@@ -160,11 +205,10 @@ function Key({ spec, shifted, shiftState, onPress, onAlt, onDrag }: {
       data-alt={spec.alt}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={() => {
-        stop();
-        gesture.current = null;
-      }}
+      onPointerUp={finish}
+      onPointerCancel={finish}
+      onClick={onClick}
+      onMouseDown={(e) => e.preventDefault()}            // Safari moves focus on mousedown
       onContextMenu={(e) => e.preventDefault()}
     >
       {label}
