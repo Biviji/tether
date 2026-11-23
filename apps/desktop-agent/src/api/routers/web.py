@@ -4,11 +4,13 @@ Serves the phone frontend.
 Two frontends exist while apps/web catches up with apps/mobile-web (ADR 0002):
 
 - app (`--web-ui app`): the static export of apps/web (`npm run build` -> apps/web/out).
-  The page itself needs the token; everything else in the folder (hashed JS, CSS, fonts,
-  images) holds no secrets and is served without it. A path that isn't a file but looks
-  like a page falls back to index.html, so client-side views survive a reload.
+  Nothing in it is secret, so all of it is served without the token, the page included:
+  the app itself explains a missing or refused link (its NoComputer screen) and, once
+  installed, must start without one. Every API call and the socket still need the token.
+  A path that isn't a file but looks like a page falls back to index.html, so client-side
+  views survive a reload.
 - legacy (the default until apps/web reaches parity): apps/mobile-web as source files,
-  index.html plus /src.
+  index.html plus /src. Its page needs the token, as before.
 """
 from __future__ import annotations
 
@@ -46,8 +48,8 @@ router = APIRouter(tags=["web"])
 
 
 def phone_page(services: Services, token: str) -> HTMLResponse:
-    """index.html, but only with the secret link token."""
-    if not services.auth.is_authorized(token):
+    """index.html. The legacy page is only served with the secret link token."""
+    if services.settings.legacy_web and not services.auth.is_authorized(token):
         return HTMLResponse(EXPIRED_PAGE, status_code=403)
     page = (services.settings.web_root / PAGE).read_text(encoding="utf-8")
     return HTMLResponse(page, headers={"Cache-Control": NO_STORE})

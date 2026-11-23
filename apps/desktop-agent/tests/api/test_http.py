@@ -74,18 +74,16 @@ class ApiTest(HttpCase):
 
 
 class ExportWebTest(HttpCase):
-    def test_phone_page_requires_the_token(self) -> None:
-        status, _, body = self.get("/?t=wrong")
-        self.assertEqual(status, 403)
-        self.assertIn(b"Link expired", body)
+    def test_the_page_loads_without_the_token_so_the_app_can_explain(self) -> None:
+        for path in ("/", "/?t=wrong", f"/?t={TOKEN}", "/index.html"):
+            with self.subTest(path=path):
+                status, headers, body = self.get(path)
+                self.assertEqual((status, body), (200, PAGE))
+                self.assertEqual(headers["cache-control"], "no-store")
 
-        status, headers, body = self.get(f"/?t={TOKEN}")
-        self.assertEqual((status, body), (200, PAGE))
-        self.assertEqual(headers["cache-control"], "no-store")
-
-    def test_the_page_file_itself_is_also_gated(self) -> None:
-        self.assertEqual(self.get("/index.html")[0], 403)
-        self.assertEqual(self.get(f"/index.html?t={TOKEN}")[0], 200)
+    def test_data_still_needs_the_token(self) -> None:
+        self.assertEqual(self.get("/api/files")[0], 403)
+        self.assertEqual(self.get("/api/files?t=wrong")[0], 403)
 
     def test_assets_need_no_token_and_hashed_ones_are_cached_forever(self) -> None:
         cases = [
@@ -101,9 +99,8 @@ class ExportWebTest(HttpCase):
                 self.assertTrue(headers["content-type"].startswith(mime), headers["content-type"])
                 self.assertEqual(headers["cache-control"], cache)
 
-    def test_unknown_pages_fall_back_to_the_app_with_the_token(self) -> None:
-        self.assertEqual(self.get(f"/files/?t={TOKEN}")[2], PAGE)
-        self.assertEqual(self.get("/files/")[0], 403)
+    def test_unknown_pages_fall_back_to_the_app(self) -> None:
+        self.assertEqual(self.get("/files/")[2], PAGE)
 
     def test_a_missing_asset_is_a_404_not_the_page(self) -> None:
         status, _, body = self.get(f"/_next/static/chunks/gone.js?t={TOKEN}")

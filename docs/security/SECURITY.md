@@ -12,7 +12,10 @@
 | Malformed messages break the agent | Every message is schema-validated; bad ones get an `error` reply and the connection stays up | `api/schemas/sync.py`, `api/routers/sync.py` |
 
 The token lives in `~/.remote-ide/token` (owner-only permissions where the OS supports it).
-The page's scripts and styles under `/src` are served without the token; they contain no secrets.
+The page's scripts and styles are served without the token; they contain no secrets. The new
+app's page (`--web-ui app`) is served without it too, so it can tell you when the link is
+missing or expired; every API call and the WebSocket still need the token. Anyone on the
+network can therefore see that a Tether agent runs on that port, but not your files.
 
 ## Known limits
 
