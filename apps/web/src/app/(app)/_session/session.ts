@@ -1,0 +1,314 @@
+import { toast } from "@/components/Toast";
+import { createApiClient } from "@/core/api/client";
+import { baseName, dirName, nameStemRange } from "@/core/paths";
+import { clearToken } from "@/core/session/token";
+import type { AgentEvent } from "@/core/socket/protocol";
+import { createSocket, socketUrl, type Socket, type SocketOptions } from "@/core/socket/socket";
+import { createConnectionStore } from "@/features/connection/store";
+import { fetchFiles, type FileListing } from "@/features/explorer/api";
+import type { FileAction } from "@/features/explorer/components/FileMenu";
+import { createExplorerStore } from "@/features/explorer/store";
+import { createSyncStore } from "@/features/editor/store";
+import { askForPath, askToConfirm, cancelDialogs } from "../_shell/dialogs";
+import { showView } from "../_shell/navigation";
+
+/**
+ * One phone session with the agent: creates the stores and the socket, routes incoming
+ * messages and runs the flows that cross features (open, create, rename, delete).
+ * Ported from mobile-web/src/app/main.js; features never import each other, this does.
+ *
+ *   socket ──messages──▶ session ──▶ editor sync store   (text + write ordering)
+ *                           │──────▶ explorer store       (file list)
+ *                           └──────▶ connection store     (status pill, screens)
+ */
+
+export const DEFAULT_NEW_FILE_DIR = "leetcode/";
+
+export interface SessionDeps {
+  /** For tests: a fake socket and file listing. */
+  createSocket?: (options: SocketOptions) => Socket;
+  fetchListing?: () => Promise<FileListing>;
+  url?: string;
+}
+
+export function createSession(token: string | null, deps: SessionDeps = {}) {
+  const api = createApiClient(() => token);
+  const connection = createConnectionStore();
+  const explorer = createExplorerStore(deps.fetchListing ?? (() => fetchFiles(api)));
+  let socket: Socket | null = null;
+  const sync = createSyncStore({
+    send: (message) => socket?.send(message) ?? false,
+    isReady: () => socket?.ready ?? false,
+  });
+
+  let pendingRename: { from: string; to: string } | null = null;   // until "renamed" or "error"
+  let pendingDelete: string | null = null;                         // until "deleted" or "error"
+  let lastDir = "";                                                // default folder for New file
+
+  const notConnected = () => toast("Not connected to your PC", { tone: "danger" });
+
+  // ------------------------------------------------------------------ lifecycle
+  function start() {
+    if (!token) {
+      connection.noToken();
+      return;
+    }
+    socket = (deps.createSocket ?? createSocket)({
+      url: deps.url ?? socketUrl(token),
+      handlers: {
+        onConnecting: connection.connecting,
+        onOpen,
+        onClose,
+        onMessage: handleMessage,
+      },
+    });
+    loadFiles();
+  }
+
+  function stop() {
+    socket?.close();
+    socket = null;
+  }
+
+  async function loadFiles() {
+    await explorer.load();
+    if (explorer.store.get().unauthorized) {
+      // The agent refused the token: the link was rotated. Only a new link helps.
+      connection.unauthorized();
+      clearToken();
+      stop();
+    }
+  }
+
+  function onOpen() {
+    connection.opened();
+    const path = sync.currentPath();
+    if (path) {
+      sync.resend();                                  // phone edits made while offline win
+      socket?.send({ type: "open", path, resume: true });
+    }
+    if (explorer.store.get().status !== "ready") loadFiles();
+  }
+
+  function onClose(retryAt: number) {
+    if (pendingRename) {
+      pendingRename = null;
+      sync.releaseWrites();
+      toast("Connection dropped during rename. Check the file list when it's back.", { tone: "danger" });
+    }
+    if (pendingDelete) {
+      pendingDelete = null;
+      sync.releaseWrites();
+      toast("Connection dropped during delete. Check the file list when it's back.", { tone: "danger" });
+    }
+    connection.closed(retryAt);
+    // Never connected: maybe the link is wrong rather than the PC being off. Ask over HTTP.
+    if (!connection.store.get().everConnected) loadFiles();
+  }
+
+  // ------------------------------------------------------------------ incoming
+  function handleMessage(msg: AgentEvent) {
+    const isOpenFile = "path" in msg && msg.path === sync.currentPath();
+    switch (msg.type) {
+      case "hello":
+        connection.hello(msg);
+        if (connection.store.get().status === "incompatible") stop();
+        break;
+      case "opened":
+        if (!isOpenFile || sync.hasUnsavedEdits()) return;      // newer local text wins
+        sync.replaceText(msg.content);
+        break;
+      case "ack":
+        sync.handleAck(msg);
+        break;
+      case "external":
+        if (!isOpenFile) return;
+        if (sync.hasUnsavedEdits()) {
+          toast("PC edited this file too. Your phone version will win.", { tone: "danger" });
+          return;
+        }
+        sync.replaceText(msg.content);
+        toast("Updated from PC", { tag: "PC", tone: "ok" });
+        break;
+      case "renamed":
+        finishRename(msg.from, msg.to);
+        break;
+      case "deleted":
+        finishDelete(msg.path);
+        break;
+      case "error":
+        if (msg.op === "rename" && pendingRename) {
+          pendingRename = null;
+          sync.releaseWrites();
+        }
+        if (msg.op === "delete" && pendingDelete) {
+          pendingDelete = null;
+          sync.releaseWrites();
+        }
+        toast(msg.message, { tone: "danger" });
+        break;
+      case "pong":
+        break;
+    }
+  }
+
+  // ------------------------------------------------------------------ actions
+  function openFile(path: string, create = false) {
+    if (path !== sync.currentPath()) {
+      sync.flushNow();
+      sync.startSession(path);
+      lastDir = dirName(path);
+      socket?.send({ type: "open", path, create });
+    }
+    explorer.reveal(path);
+    showView("edit");
+  }
+
+  async function createFile(inFolder?: string) {
+    const folder = inFolder ?? lastDir;
+    const path = await askForPath({
+      title: "New file",
+      submitLabel: "Create",
+      initial: folder ? `${folder}/` : DEFAULT_NEW_FILE_DIR,
+      validate: (next) => (explorer.hasFile(next) ? "A file with that name already exists." : ""),
+    });
+    if (!path) return;
+    if (!socket?.ready) {
+      notConnected();
+      return;
+    }
+    explorer.addFile(path);
+    openFile(path, true);
+  }
+
+  async function renameFile(path: string) {
+    if (pendingRename || pendingDelete) return;
+    if (!socket?.ready) {
+      notConnected();
+      return;
+    }
+    const to = await askForPath({
+      title: "Rename file",
+      submitLabel: "Rename",
+      initial: path,
+      select: nameStemRange(path),
+      validate: (next) => {
+        if (next === path) return "That's already the file's name.";
+        const caseOnly = next.toLowerCase() === path.toLowerCase();
+        if (!caseOnly && explorer.hasFile(next)) return "A file with that name already exists.";
+        return "";
+      },
+    });
+    if (!to) return;
+
+    if (path === sync.currentPath()) sync.holdWrites();     // save pending edits under the old name first
+    pendingRename = { from: path, to };
+    if (!socket?.send({ type: "rename", path, to })) {
+      pendingRename = null;
+      sync.releaseWrites();
+      notConnected();
+    }
+  }
+
+  function finishRename(from: string, to: string) {
+    const wasOpen = from === sync.currentPath();
+    pendingRename = null;
+    explorer.replaceFile(from, to);
+    sync.releaseWrites(wasOpen ? to : null);
+    if (wasOpen) lastDir = dirName(to);
+    toast(`Renamed to ${baseName(to)}`);
+  }
+
+  async function deleteFile(path: string) {
+    if (pendingRename || pendingDelete) return;
+    if (!socket?.ready) {
+      notConnected();
+      return;
+    }
+    const ok = await askToConfirm({
+      title: "Delete file?",
+      message: `${path} will be deleted from your PC. This can't be undone.`,
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
+
+    if (path === sync.currentPath()) sync.holdWrites();     // no write may recreate it after the delete
+    pendingDelete = path;
+    if (!socket?.send({ type: "delete", path })) {
+      pendingDelete = null;
+      sync.releaseWrites();
+      notConnected();
+    }
+  }
+
+  function finishDelete(path: string) {
+    const wasOpen = path === sync.currentPath();
+    pendingDelete = null;
+    explorer.removeFile(path);
+    if (wasOpen) {
+      sync.endSession();                              // first, so releasing writes sends nothing
+      showView("files");
+    }
+    sync.releaseWrites();
+    toast(`Deleted ${baseName(path)}`);
+  }
+
+  async function copyPath(path: string) {
+    try {
+      await navigator.clipboard.writeText(path);
+      toast("Path copied");
+    } catch {
+      toast("Couldn't copy here. Long-press the name instead.", { tone: "danger" });
+    }
+  }
+
+  function fileAction(action: FileAction, path: string) {
+    switch (action) {
+      case "open":
+        return openFile(path);
+      case "new-here":
+        return createFile(dirName(path));
+      case "rename":
+        return renameFile(path);
+      case "copy-path":
+        return copyPath(path);
+      case "delete":
+        return deleteFile(path);
+    }
+  }
+
+  function retry() {
+    socket?.reconnectNow();
+    if (explorer.store.get().status === "error") loadFiles();
+  }
+
+  /** Don't lose the last keystrokes when the phone switches apps or locks. */
+  function onHidden() {
+    sync.flushNow();
+  }
+
+  return {
+    connection,
+    explorer,
+    sync,
+    start,
+    stop() {
+      cancelDialogs();
+      stop();
+    },
+    openFile,
+    createFile,
+    renameFile,
+    deleteFile,
+    fileAction,
+    retry,
+    onHidden,
+    /** For tests and debugging. */
+    get pending() {
+      return { rename: pendingRename, delete: pendingDelete };
+    },
+  };
+}
+
+export type Session = ReturnType<typeof createSession>;

@@ -12,7 +12,14 @@
 | Malformed messages break the agent | Every message is schema-validated; bad ones get an `error` reply and the connection stays up | `api/schemas/sync.py`, `api/routers/sync.py` |
 
 The token lives in `~/.remote-ide/token` (owner-only permissions where the OS supports it).
-The page's scripts and styles under `/src` are served without the token; they contain no secrets.
+On the phone, the new app keeps the token in the page address (`?t=`) and in the
+browser's local storage. It stays in the address on purpose: "Add to Home Screen" saves
+the address that is showing, and an iPhone home-screen app can't read Safari's storage.
+Rotating the token (`--new-token`) invalidates every saved link and icon.
+The app's page, scripts and styles are served without the token; they contain no secrets,
+and the page has to load to tell you when the link is missing or expired. Every API call
+and the WebSocket still need the token. Anyone on the
+network can therefore see that a Tether agent runs on that port, but not your files.
 
 ## Known limits
 

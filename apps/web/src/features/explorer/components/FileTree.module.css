@@ -1,0 +1,101 @@
+/* Board: Files (.tr rows, .gd indent guides, .ch chevrons, .sel highlight). */
+
+.tree {
+  margin: 0;
+  padding: 0 0 var(--space-8);
+  list-style: none;
+}
+
+.fileItem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 0 var(--space-4);
+  border-radius: var(--space-4);
+}
+
+.selected {
+  background: var(--color-accent-a14);
+}
+
+.row {
+  all: unset;
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: var(--size-tree-row);
+  display: flex;
+  align-items: center;
+  padding-left: var(--space-3);
+  border-radius: var(--space-4);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  color: var(--color-tree-text);
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+/* Folder rows span the full width; file rows share it with the menu button. */
+li:not(.fileItem) > .row {
+  width: calc(100% - 2 * var(--space-4));
+  margin: 0 var(--space-4);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--color-accent-3);
+  outline-offset: -2px;
+}
+
+.row:active {
+  background: var(--color-card);
+}
+
+.selected .row {
+  color: var(--color-tree-selected-text);
+}
+
+.guide {
+  width: var(--size-tree-indent);
+  height: var(--size-tree-row);
+  flex: none;
+  border-left: 1px solid var(--color-border);
+}
+
+.chevron {
+  width: var(--size-tree-chevron);
+  flex: none;
+  text-align: center;
+  font-size: var(--font-size-nav);
+  color: var(--color-muted);
+}
+
+.icon {
+  flex: none;
+  margin: 0 var(--space-4) 0 var(--space-1);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Search results: the folder after the name. */
+.dir {
+  flex: none;
+  max-width: 45%;
+  margin-left: var(--space-4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;          /* keep the end of a long path visible */
+  font-size: var(--font-size-small);
+  color: var(--color-muted-2);
+}
+
+.more {
+  opacity: 0.7;
+}

@@ -1,0 +1,57 @@
+/**
+ * WebSocket messages between the phone and the agent, protocol v0.2.
+ * Written by hand from packages/protocol/events.schema.json (generated later, Phase 4).
+ * PROTOCOL.md has the rules around them, most importantly the ordering rules.
+ */
+
+export const PROTOCOL_MAJOR = 0;
+
+// ---------------------------------------------------------------- phone -> agent
+export type OpenMessage = { type: "open"; path: string; create?: boolean; resume?: boolean };
+export type WriteMessage = { type: "write"; path: string; content: string; seq: number };
+export type RenameMessage = { type: "rename"; path: string; to: string };
+export type DeleteMessage = { type: "delete"; path: string };
+export type CloseMessage = { type: "close" };
+export type PingMessage = { type: "ping" };
+
+export type PhoneMessage = OpenMessage | WriteMessage | RenameMessage | DeleteMessage | CloseMessage | PingMessage;
+
+// ---------------------------------------------------------------- agent -> phone
+export type HelloEvent = { type: "hello"; protocol: string; agent: string; root: string };
+export type OpenedEvent = { type: "opened"; path: string; content: string };
+export type AckEvent = { type: "ack"; path: string; seq: number };
+export type ExternalEvent = { type: "external"; path: string; content: string };
+export type RenamedEvent = { type: "renamed"; from: string; to: string };
+export type DeletedEvent = { type: "deleted"; path: string };
+export type ErrorCode = "invalid" | "not_found" | "conflict" | "unsupported" | "error";
+export type ErrorEvent = { type: "error"; code: ErrorCode; message: string; op?: PhoneMessage["type"] };
+export type PongEvent = { type: "pong" };
+
+export type AgentEvent =
+  | HelloEvent | OpenedEvent | AckEvent | ExternalEvent | RenamedEvent | DeletedEvent | ErrorEvent | PongEvent;
+
+const AGENT_EVENT_TYPES = new Set<AgentEvent["type"]>([
+  "hello", "opened", "ack", "external", "renamed", "deleted", "error", "pong",
+]);
+
+/**
+ * Parse one frame. Returns null for anything that isn't a known event: newer agents may
+ * send message types this phone doesn't know yet (see "Versions" in PROTOCOL.md).
+ */
+export function parseAgentEvent(raw: string): AgentEvent | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof data !== "object" || data === null) return null;
+  const type = (data as { type?: unknown }).type;
+  return AGENT_EVENT_TYPES.has(type as AgentEvent["type"]) ? (data as AgentEvent) : null;
+}
+
+/** True if this phone can talk to an agent announcing `protocol` ("<major>.<minor>"). */
+export function isCompatible(protocol: string): boolean {
+  const major = Number.parseInt(protocol.split(".")[0] ?? "", 10);
+  return major === PROTOCOL_MAJOR;
+}

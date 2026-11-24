@@ -17,6 +17,7 @@ body {
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
+  overflow: hidden;          /* the app scrolls inside its panels; the page itself never moves */
 }
 
 button,

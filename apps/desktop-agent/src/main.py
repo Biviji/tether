@@ -9,7 +9,6 @@ Usage (from apps/desktop-agent):
     python src/main.py /path/to/your/project
     python src/main.py .                      # current folder
     python src/main.py . --new-token          # invalidate old phone links
-    python src/main.py . --web-ui app         # serve the new apps/web build (npm run build first)
 """
 from __future__ import annotations
 
@@ -24,7 +23,7 @@ from fastapi import FastAPI
 
 from api.dependencies import Services
 from api.routers import files, health, sync, web
-from config import AGENT_VERSION, WEB_UIS, Settings
+from config import AGENT_VERSION, Settings
 from core.logging import setup_logging
 from infrastructure.filesystem.local_fs import LocalFileSystem
 from infrastructure.filesystem.path_validator import PathValidator
@@ -68,9 +67,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--port", type=int, help="Port to listen on (default 8765, env TETHER_PORT)")
     parser.add_argument("--host", help="Interface to listen on (default all, env TETHER_HOST)")
     parser.add_argument("--new-token", action="store_true", help="Generate a new secret link")
-    parser.add_argument("--web-ui", choices=WEB_UIS,
-                        help="Phone frontend: legacy = apps/mobile-web (default for now), app = the apps/web build "
-                             "(env TETHER_WEB_UI)")
     return parser.parse_args(argv)
 
 
@@ -101,7 +97,7 @@ def main(argv: list[str] | None = None) -> None:
     if not project.is_dir():
         sys.exit(f"Not a folder: {project}")
     settings = Settings.from_env(project).with_overrides(
-        host=args.host, port=args.port, web_ui=args.web_ui)
+        host=args.host, port=args.port)
     missing = web.frontend_missing(settings)
     if missing:
         sys.exit(missing)

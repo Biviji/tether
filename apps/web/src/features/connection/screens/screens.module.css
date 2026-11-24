@@ -1,0 +1,175 @@
+/* Boards: Connecting (card, steps, skeleton) and NoComputer (numbered steps). */
+
+.connecting {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.card {
+  margin: var(--space-6) var(--space-5) 0;
+  padding: var(--space-9) var(--space-8);
+}
+
+.cardInner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.cardTitle {
+  margin: var(--space-7) 0 0;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-heading);
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+}
+
+.cardText {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  color: var(--color-muted);
+}
+
+.steps {
+  width: 100%;
+  margin: var(--space-7) 0 0;
+  padding: 0 var(--space-4);
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  height: var(--size-step);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-label);
+  color: var(--color-muted);
+}
+
+.stepIcon {
+  flex: none;
+  stroke: rgba(var(--rgb-grey-light), 0.45);
+}
+
+.step-done {
+  color: var(--color-text-soft);
+}
+
+.step-done .stepIcon {
+  stroke: var(--color-ok-2);
+}
+
+.step-active {
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+
+.step-active .stepIcon {
+  stroke: var(--color-accent);
+}
+
+.stepDot {
+  fill: var(--color-accent-3);
+  stroke: none;
+  animation: step-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes step-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.skeleton {
+  padding-top: var(--space-8);
+}
+
+.skeletonRow {
+  height: var(--size-row);
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding-right: var(--space-7);
+}
+
+.skeletonRow i {
+  display: block;
+  flex: none;
+  width: var(--size-file-icon);
+  height: var(--size-file-icon);
+  border-radius: var(--radius-xs);
+  background: var(--color-card);
+}
+
+.skeletonRow b {
+  display: block;
+  height: var(--size-skeleton-bar);
+  max-width: 60%;
+  border-radius: var(--radius-pill);
+  background: var(--color-card);
+}
+
+.noComputer {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--space-9);
+}
+
+.howTo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin: var(--space-9) var(--space-8) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.howToStep {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-7);
+  padding: var(--space-7);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  font-family: var(--font-ui);
+}
+
+.howToNumber {
+  flex: none;
+  width: var(--size-badge);
+  height: var(--size-badge);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--color-accent-a14);
+  color: var(--color-accent-3);
+  font-family: var(--font-code);
+  font-size: var(--font-size-code);
+  font-weight: var(--weight-medium);
+}
+
+.howToTitle {
+  font-size: var(--font-size-body);
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+}
+
+.howToText {
+  margin-top: var(--space-1);
+  font-size: var(--font-size-code);
+  line-height: var(--line-height-relaxed);
+  color: var(--color-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stepDot {
+    animation: none;
+  }
+}

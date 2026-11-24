@@ -1,0 +1,67 @@
+/* The completion strip above the keys (not on the boards; styled like the keyboard panel). */
+
+.bar {
+  flex: none;
+  height: var(--size-suggest);
+  display: flex;
+  align-items: stretch;
+  padding: 0 var(--space-4);
+  background: var(--color-bg);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.word,
+.empty {
+  flex: 1;
+  min-width: 0;
+}
+
+.word {
+  all: unset;
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: var(--radius-key);
+  font-family: var(--font-code);
+  font-size: var(--font-size-key);
+  color: var(--color-text);
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The best match comes first, in the accent colour. */
+.word:first-child {
+  color: var(--color-accent-3);
+}
+
+.word:active {
+  background-color: var(--color-key);
+}
+
+.word,
+.empty {
+  position: relative;
+}
+
+/* Short dividers between the slots, like a phone's suggestion bar. */
+.word:not(:first-child)::before,
+.empty:not(:first-child)::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 25%;
+  bottom: 25%;
+  width: 1px;
+  background: var(--color-border);
+}

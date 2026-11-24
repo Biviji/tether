@@ -1,0 +1,97 @@
+/* Board: Main (path row, code area, status); the keyboard lives in ../keyboard. */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.pathRow {
+  height: var(--size-bar);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0 var(--space-7);
+}
+
+.crumbs {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;             /* keep the file name visible on long paths */
+  text-align: left;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-small);
+  color: var(--color-muted);
+}
+
+.name {
+  color: var(--color-text);
+}
+
+.codeWrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* Board: the Smart backspace hint in the corner of the code area on Main. */
+.hint {
+  position: absolute;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  pointer-events: none;
+}
+
+.code {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-4) var(--space-6);
+  border: 0;
+  border-top: 1px solid var(--color-border-soft);
+  resize: none;
+  outline: none;
+  background: var(--color-bg);
+  color: var(--color-text);
+  caret-color: var(--color-accent);
+  font-family: var(--font-code);
+  font-size: var(--font-size-code-input);
+  line-height: var(--line-height-code);
+  white-space: pre;
+  tab-size: 4;
+}
+
+.code:disabled {
+  opacity: 0.5;
+}
+
+.status {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-7);
+  border-top: 1px solid var(--color-border-soft);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-small);
+  color: var(--color-muted);
+}
+
+.pending {
+  color: var(--color-accent-3);
+}
+
+.link {
+  all: unset;
+  align-self: center;
+  color: var(--color-accent-3);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body);
+  cursor: pointer;
+}

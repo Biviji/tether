@@ -26,10 +26,10 @@ if (Get-Command npm -ErrorAction SilentlyContinue) {
     try {
         npm ci --no-audit --no-fund
         if ($LASTEXITCODE -eq 0) { npm run build }
-        if ($LASTEXITCODE -ne 0) { Write-Warning "Building apps/web failed; the old phone page still works." }
+        if ($LASTEXITCODE -ne 0) { Write-Warning "Building apps/web failed; dev.ps1 tries again before it starts the agent." }
     } finally { Pop-Location }
 } else {
-    Write-Warning "Node.js not found, so the new phone app (apps/web) isn't built. The old phone page still works."
+    Write-Warning "Node.js not found, so the phone app (apps/web) isn't built. Install Node 24+ from nodejs.org, then run setup again."
 }
 
 Write-Host "`nDone. Start the agent with:  .\scripts\dev.ps1"

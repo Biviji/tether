@@ -26,9 +26,9 @@ echo "Installing desktop agent dependencies"
 if command -v npm >/dev/null 2>&1; then
     echo "Building the phone app (apps/web)"
     (cd "$repo/apps/web" && npm ci --no-audit --no-fund && npm run build) \
-        || echo "WARNING: building apps/web failed; the old phone page still works." >&2
+        || echo "WARNING: building apps/web failed; dev.sh tries again before it starts the agent." >&2
 else
-    echo "WARNING: Node.js not found, so the new phone app (apps/web) isn't built. The old phone page still works." >&2
+    echo "WARNING: Node.js not found, so the phone app (apps/web) isn't built. Install Node 24+ from nodejs.org, then run setup again." >&2
 fi
 
 printf '\nDone. Start the agent with:  ./scripts/dev.sh\n'

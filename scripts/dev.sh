@@ -5,7 +5,6 @@
 #   ./scripts/dev.sh ~/code/myproj --port 9000
 #   ./scripts/dev.sh --no-update              # skip the GitHub check (see update.sh)
 #   ./scripts/dev.sh --new-token              # invalidate old phone links
-#   ./scripts/dev.sh --web-ui app             # serve the new apps/web build
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -16,7 +15,6 @@ project="$repo"
 port=8765
 new_token=0
 no_update=0
-web_ui=""
 original_args=("$@")
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -24,9 +22,9 @@ while [[ $# -gt 0 ]]; do
         --port=*)     port="${1#*=}"; shift ;;
         --new-token)  new_token=1; shift ;;
         --no-update)  no_update=1; shift ;;
-        --web-ui)     web_ui="$2"; shift 2 ;;
-        --web-ui=*)   web_ui="${1#*=}"; shift ;;
-        -h|--help)    sed -n '2,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --web-ui)     shift 2 ;;            # ignored: there is only one phone app now
+        --web-ui=*)   shift ;;
+        -h|--help)    sed -n '2,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         -*)           echo "Unknown option: $1" >&2; exit 2 ;;
         *)            project="$1"; shift ;;
     esac
@@ -46,12 +44,15 @@ if [[ ! -x "$python" ]]; then
     "$repo/scripts/setup.sh"
 fi
 
-if [[ "$web_ui" == "app" && ! -f "$repo/apps/web/out/index.html" ]]; then
+if [[ ! -f "$repo/apps/web/out/index.html" ]]; then
+    if ! command -v npm >/dev/null 2>&1; then
+        echo "The phone app (apps/web) isn't built and Node.js isn't installed. Install Node 24+ from nodejs.org, then run this again." >&2
+        exit 1
+    fi
     echo "The phone app isn't built yet, building it once..."
     (cd "$repo/apps/web" && npm ci --no-audit --no-fund && npm run build)
 fi
 
 agent_args=("$repo/apps/desktop-agent/src/main.py" "$project" --port "$port")
 [[ $new_token -eq 1 ]] && agent_args+=(--new-token)
-[[ -n "$web_ui" ]] && agent_args+=(--web-ui "$web_ui")
 exec "$python" "${agent_args[@]}"

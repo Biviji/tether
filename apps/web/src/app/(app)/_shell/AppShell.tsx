@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { ToastProvider } from "@/components/Toast";
 import { useStore } from "@/core/store/createStore";
 import { BottomNav } from "./BottomNav";
+import { DialogHost } from "./dialogs";
 import { Header } from "./Header";
 import { navigation, showView, type View } from "./navigation";
 import styles from "./Shell.module.css";
@@ -17,25 +18,39 @@ const PLACEHOLDERS: Record<View, { title: string; text: string }> = {
   run: { title: "Run is coming", text: "Running files and tests arrives in v0.4." },
 };
 
+const LABELS: Record<View, string> = { files: "Files", edit: "Editor", git: "Git", run: "Run" };
+
 export interface AppShellProps {
   /** Right side of the header, e.g. the connection pill. */
   status?: ReactNode;
   /** Content per view; a view without content shows its placeholder. */
   views?: Partial<Record<View, ReactNode>>;
+  /** Shown above the view, e.g. the offline banner. */
+  banner?: ReactNode;
+  /** Replaces the views and the navigation, e.g. Connecting or NoComputer. */
+  takeover?: ReactNode;
 }
 
-export function AppShell({ status, views = {} }: AppShellProps) {
+export function AppShell({ status, views = {}, banner, takeover }: AppShellProps) {
   const view = useStore(navigation, (s) => s.view);
   const placeholder = PLACEHOLDERS[view];
   return (
     <ToastProvider>
       <div className={styles.shell}>
         <Header status={status} />
-        <main className={styles.main} id={`view-${view}`} aria-label={placeholder.title}>
-          {views[view] ?? <EmptyState title={placeholder.title}>{placeholder.text}</EmptyState>}
-        </main>
-        <BottomNav current={view} onSelect={showView} />
+        {takeover ? (
+          <main className={styles.main}>{takeover}</main>
+        ) : (
+          <>
+            {banner}
+            <main className={styles.main} id={`view-${view}`} aria-label={LABELS[view]}>
+              {views[view] ?? <EmptyState title={placeholder.title}>{placeholder.text}</EmptyState>}
+            </main>
+            <BottomNav current={view} onSelect={showView} />
+          </>
+        )}
       </div>
+      <DialogHost />
     </ToastProvider>
   );
 }

@@ -12,6 +12,8 @@ files that change on disk; the agent edits those files directly.
 
 ## Run it
 
+Needs Python 3.10+ and Node.js 24+ (the phone app is built once on your PC).
+
 ```powershell
 git clone https://github.com/Biviji/tether.git    # once per computer
 cd tether
@@ -58,21 +60,18 @@ tether/
 │   │   ├── tests/              #   unit / integration / api
 │   │   ├── pyproject.toml
 │   │   └── requirements.txt
-│   ├── web/                    # new phone app: Next.js + TypeScript static export (being built, try --web-ui app)
-│   └── mobile-web/             # current phone editor: plain ES modules, served by the agent
-│       ├── index.html
+│   └── web/                    # phone app: Next.js + TypeScript, a static export the agent serves
 │       ├── src/
-│       │   ├── app/            #   entry point, router, app shell
-│       │   ├── features/       #   explorer, editor, connections
-│       │   ├── shared/         #   components (dialog, toast) and utils
-│       │   ├── services/       #   apiClient, socketClient
-│       │   └── styles/         #   variables (design tokens), globals, index
-│       ├── tests/
-│       └── package.json        #   test scripts only; no build step
+│       │   ├── app/            #   the page, app shell and cross-feature flows
+│       │   ├── features/       #   connection, explorer, editor (keyboard, suggestions)
+│       │   ├── components/     #   shared UI from the design boards
+│       │   ├── core/           #   socket, api, token, stores, paths
+│       │   └── design/         #   tokens.css, icons, fonts
+│       └── tests/              #   Vitest + React Testing Library
 ├── packages/protocol/          # the phone ↔ agent contract: PROTOCOL.md, events.schema.json, openapi.yaml
 ├── docs/                       # architecture, ADRs, API, security, development
 ├── scripts/                    # setup, dev and update (.ps1 for Windows, .sh for macOS and Linux)
-└── .github/workflows/          # backend and frontend tests
+└── .github/workflows/          # agent tests and phone app checks
 ```
 
 How the layers depend on each other, and where upcoming features (git, terminal,

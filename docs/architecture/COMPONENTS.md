@@ -33,30 +33,40 @@ closest entry here.
 | `core/security.py` | Token generation, constant-time comparison, content hashing |
 | `core/logging.py` | `setup_logging`, `get_logger` (everything under the `tether` logger) |
 
-## apps/mobile-web/src
+## apps/web/src
 
 | Path | Responsibility |
 |---|---|
-| `app/main.js` | Entry point: creates services, wires features, routes agent messages and `[data-action]` clicks; open/create/rename/delete flows |
-| `app/router.js` | `showView()` between the files and editor screens |
-| `app/layout.css` | App shell, views, shared header and toolbar |
-| `features/explorer/explorer.js` | `loadFiles()`: fetch, store, render |
-| `features/explorer/api.js` | `fetchFiles()` |
-| `features/explorer/store.js` | File list state: search, add, replace after rename, remove after delete |
-| `features/explorer/components/FileList.*` | Rows with open, ✎ rename and 🗑 delete buttons |
-| `features/editor/store.js` | Sync state of the open file (seq / sentSeq / ackedSeq), debounced writes, holding writes during a rename or delete |
-| `features/editor/components/CodeEditor.*` | Textarea: smart Enter, Tab/outdent, smart quotes; exports editing commands |
-| `features/editor/components/Keybar.*` | Extra coding keys above the keyboard |
-| `features/editor/components/StatusBar.*` | Cursor position and sync status text |
-| `features/connections/components/ConnectionStatus.*` | "PC connected / offline" pill |
-| `shared/components/PathDialog.*` | Path prompt for New file and Rename, with inline validation |
-| `shared/components/ConfirmDialog.js` | Yes/no dialog for Delete (reuses the `.dialog` styles) |
-| `shared/components/Toast.*`, `Notice.*` | Status messages; full-page notice |
-| `shared/utils/dom.js` | `$`, `el` |
-| `shared/utils/paths.js` | Pure path helpers (tested in `tests/paths.test.js`) |
-| `shared/utils/viewport.js` | Keeps the layout above the iOS keyboard |
-| `services/apiClient.js` | `fetch` wrapper that adds the token |
-| `services/socketClient.js` | WebSocket with auto-reconnect |
-| `styles/variables.css` | Design tokens: every color, size, radius (light and dark) |
-| `styles/globals.css` | Reset and plain element styles |
-| `styles/index.css` | The single stylesheet `index.html` loads; imports all the others |
+| `app/layout.tsx` | Root layout: fonts, viewport, global CSS |
+| `app/(app)/page.tsx` | Starts the session; shows Connecting, NoComputer or the views, the pill and the offline banner |
+| `app/(app)/_session/session.ts` | Socket + stores; routes agent messages; open, create, rename, delete, copy path, retry |
+| `app/(app)/_shell/AppShell.tsx` | Header, view area, bottom navigation, toasts and dialogs |
+| `app/(app)/_shell/navigation.ts` | Which view is showing (client state, no routes) |
+| `app/(app)/_shell/dialogs.tsx` | `askForPath()` / `askToConfirm()` promises and the host that renders them |
+| `core/socket/socket.ts` | WebSocket with reconnect (500 ms → 8 s), retry now, typed send |
+| `core/socket/protocol.ts` | Message types from `packages/protocol`, parsing, version check |
+| `core/api/client.ts` | `fetch` wrapper that adds the token; `ApiError` tells a refused link from an unreachable PC |
+| `core/session/token.ts` | Reads `?t=` once, keeps it, removes it from the address bar |
+| `core/store/createStore.ts` | Observable store and `useStore()` hook |
+| `core/paths.ts` | Pure path helpers |
+| `core/viewport.ts` | Sizes the app to the visual viewport (iOS keyboard) |
+| `features/connection/store.ts` | connecting / online / offline / no-token / unauthorized / incompatible |
+| `features/connection/components/StatusPill.tsx` | The header pill in the board's four tones |
+| `features/connection/components/OfflineBanner.tsx` | "Can't reach your PC" with countdown and Retry now |
+| `features/connection/screens/*` | Connecting and NoComputer screens |
+| `features/explorer/store.ts` | File list, open folders, search text; updates after confirmed changes |
+| `features/explorer/tree.ts` | Flat list → visible tree rows; search results |
+| `features/explorer/components/FileTree.tsx` | Tree rows; tap opens, long press or ... opens the menu |
+| `features/explorer/components/FileMenu.tsx` | Open, New file here, Rename, Copy path, Delete |
+| `features/explorer/screens/FilesScreen.tsx` | Search, tools, summary, tree |
+| `features/editor/store.ts` | Text and sync state of the open file: seq / sentSeq / ackedSeq, debounced writes, held writes |
+| `features/editor/commands.ts` | Smart Enter, Tab/outdent, quote fixing (textarea; CodeMirror in step 1.4) |
+| `features/editor/screens/EditorScreen.tsx` | Path row, code area, status, suggestions, code keys |
+| `features/editor/suggest.ts` | Word completion from the file and the language's keywords, typo tolerant; likely next letters |
+| `features/editor/keyboard/Keyboard.tsx` | The Main and Letters keyboards: long press, repeat, space drag, shift |
+| `features/editor/keyboard/targeting.ts` | Which key a touch meant: nearest key, larger targets for likely letters |
+| `features/editor/keyboard/SuggestionBar.tsx` | The strip of three completions above the keys |
+| `features/editor/keyboard/EditorToolbar.tsx` | Undo, Redo, Find, Save, Run |
+| `components/*` | Shared UI from the design boards (Button, Dialog, PathDialog, ConfirmDialog, FileIcon, ...) |
+| `design/tokens.css` | Every colour, size, radius and texture |
+| `design/icons.tsx`, `design/fonts.ts` | Line icons; IBM Plex via `next/font` |

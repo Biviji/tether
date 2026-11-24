@@ -65,27 +65,27 @@ paths:
 
   /:
     get:
-      summary: The phone editor page
-      security: [{ linkToken: [] }]
+      summary: The phone app's page (no token; it reads ?t= itself)
       responses:
         "200":
-          description: apps/mobile-web/index.html
+          description: index.html of the apps/web static export, with Cache-Control no-store
           content:
             text/html: {}
-        "403":
-          description: Link expired (wrong token)
 
-  /src/{asset}:
+  /{file}:
     get:
-      summary: Scripts and styles of the phone page (no token; no secrets)
+      summary: Any file of the static export (no token; no secrets)
+      description: >
+        A page-like path that is not a file falls back to index.html. Hashed
+        /_next/static/* files are cached for a year, everything else is re-checked.
       parameters:
-        - name: asset
+        - name: file
           in: path
           required: true
           schema: { type: string }
-          example: app/main.js
+          example: _next/static/chunks/app.js
       responses:
         "200":
-          description: The file, with Cache-Control no-cache
+          description: The file
         "404":
-          description: Not part of apps/mobile-web/src
+          description: A missing file with an extension (never the page)

@@ -2,12 +2,91 @@
 
 import { useEffect } from "react";
 import { initToken } from "@/core/session/token";
+import { createStore, useStore } from "@/core/store/createStore";
+import { fitToVisualViewport } from "@/core/viewport";
+import { OfflineBanner } from "@/features/connection/components/OfflineBanner";
+import { StatusPill } from "@/features/connection/components/StatusPill";
+import { ConnectingScreen } from "@/features/connection/screens/ConnectingScreen";
+import { NoComputerScreen } from "@/features/connection/screens/NoComputerScreen";
+import { EditorScreen } from "@/features/editor/screens/EditorScreen";
+import { FilesScreen } from "@/features/explorer/screens/FilesScreen";
+import { createSession, type Session } from "./_session/session";
 import { AppShell } from "./_shell/AppShell";
+import { showView } from "./_shell/navigation";
+
+/** The running session lives outside React; the page starts it and subscribes to it. */
+const running = createStore<{ session: Session | null }>({ session: null });
 
 /** The phone app: one page, views switch on the client (ADR 0002). */
 export default function AppPage() {
+  const session = useStore(running, (s) => s.session);
+
   useEffect(() => {
-    initToken();                     // once, before anything talks to the agent
+    const stopFitting = fitToVisualViewport();
+    const s = createSession(initToken());
+    s.start();
+    running.set({ session: s });
+    const onVisibility = () => document.hidden && s.onHidden();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      s.stop();
+      running.set({ session: null });
+      stopFitting();
+    };
   }, []);
-  return <AppShell />;
+
+  if (!session) return <AppShell />;
+  return <ConnectedApp session={session} />;
+}
+
+function ConnectedApp({ session }: { session: Session }) {
+  const connection = useStore(session.connection.store);
+  const filesStatus = useStore(session.explorer.store, (s) => s.status);
+  const filesError = useStore(session.explorer.store, (s) => s.error);
+  const current = useStore(session.sync.store, (s) => s.path);
+  const root = useStore(session.explorer.store, (s) => s.root) ?? connection.root;
+
+  const { status } = connection;
+  let takeover = null;
+  if (status === "no-token" || status === "unauthorized" || status === "incompatible") {
+    takeover = <NoComputerScreen reason={status} />;
+  } else if (!connection.everConnected || (filesStatus !== "ready" && filesError === null)) {
+    // First load: until the socket is open and the file list is in.
+    takeover = (
+      <ConnectingScreen
+        socket={connection.everConnected ? "done" : "active"}
+        files={filesStatus === "ready" ? "done" : connection.everConnected ? "active" : "pending"}
+      />
+    );
+  }
+
+  return (
+    <AppShell
+      status={<StatusPill status={status} />}
+      takeover={takeover}
+      banner={status === "offline" ? <OfflineBanner retryAt={connection.retryAt} onRetry={session.retry} /> : null}
+      views={{
+        files: (
+          <FilesScreen
+            explorer={session.explorer}
+            current={current}
+            onOpen={(path) => session.openFile(path)}
+            onCreate={(folder) => session.createFile(folder)}
+            onAction={session.fileAction}
+          />
+        ),
+        edit: (
+          <EditorScreen
+            sync={session.sync}
+            online={status === "online"}
+            project={root}
+            onRename={session.renameFile}
+            onDelete={session.deleteFile}
+            onBrowse={() => showView("files")}
+          />
+        ),
+      }}
+    />
+  );
 }
