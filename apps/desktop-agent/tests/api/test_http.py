@@ -32,17 +32,12 @@ def make_export() -> Path:
 
 
 class HttpCase(TempProjectCase):
-    legacy = False
-
     def setUp(self) -> None:
         super().setUp()
         self.make_file("main.py", b"print(1)")
-        if self.legacy:
-            self.settings = self.settings.with_overrides(web_ui="legacy")
-        else:
-            web = make_export()
-            self.addCleanup(shutil.rmtree, web, ignore_errors=True)
-            self.settings = self.settings.with_overrides(web_ui="app", web_dir=web)
+        web = make_export()
+        self.addCleanup(shutil.rmtree, web, ignore_errors=True)
+        self.settings = self.settings.with_overrides(web_dir=web)
         self.server = LiveServer(self.settings, TOKEN).__enter__()
         self.addCleanup(self.server.__exit__)
 
@@ -115,27 +110,3 @@ class ExportWebTest(HttpCase):
         self.assertEqual(self.get("/health")[0], 200)
         self.assertEqual(self.get("/api/files")[0], 403)     # the API's own guard, not the page
 
-
-class LegacyWebTest(HttpCase):
-    legacy = True
-
-    def test_phone_page_requires_the_token(self) -> None:
-        status, _, body = self.get("/?t=wrong")
-        self.assertEqual(status, 403)
-        self.assertIn(b"Link expired", body)
-
-        status, headers, body = self.get(f"/?t={TOKEN}")
-        self.assertEqual(status, 200)
-        self.assertIn(b'src="src/app/main.js"', body)
-        self.assertEqual(headers["cache-control"], "no-store")
-
-    def test_assets_are_served_with_module_safe_types(self) -> None:
-        for path, mime in [("/src/app/main.js", "text/javascript"), ("/src/styles/variables.css", "text/css")]:
-            with self.subTest(path=path):
-                status, headers, _ = self.get(path)
-                self.assertEqual(status, 200)
-                self.assertTrue(headers["content-type"].startswith(mime))
-                self.assertEqual(headers["cache-control"], "no-cache")
-
-    def test_assets_cant_reach_outside_the_frontend(self) -> None:
-        self.assertEqual(self.get("/src/../../desktop-agent/src/main.py")[0], 404)
