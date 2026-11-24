@@ -1,6 +1,6 @@
 # Phone ↔ agent protocol (v0.2)
 
-The contract between `apps/mobile-web` and `apps/desktop-agent`. Both sides must follow it, and
+The contract between `apps/web` (the phone app) and `apps/desktop-agent`. Both sides must follow it, and
 changing it means updating both. It's written down three ways:
 
 | File | Covers | Read by |
@@ -75,9 +75,8 @@ See `openapi.yaml` for the exact shapes.
 
 | Endpoint | Token | Returns |
 |---|---|---|
-| `GET /?t=` | legacy only | the phone page: `index.html` of the chosen frontend (`--web-ui legacy` or `app`). The new app's page needs no token; it reads `?t=` itself and explains a missing or refused link |
-| `GET /src/*` | no | legacy frontend: its scripts and styles (`apps/mobile-web/src/`); they contain no secrets |
-| `GET /_next/*`, `/brand/*`, ... | no | new app: any file of the static export (`apps/web/out/`). Hashed `/_next/static/*` files are cached for a year |
-| `GET /<view>/` | no | new app: any other page-like path falls back to `index.html`, so client-side views survive a reload |
+| `GET /` | no | the phone page, `index.html` of the static export. It reads `?t=` itself and explains a missing or refused link |
+| `GET /_next/*`, `/brand/*`, ... | no | any file of the static export (`apps/web/out/`). Hashed `/_next/static/*` files are cached for a year |
+| `GET /<view>/` | no | any other page-like path falls back to `index.html`, so client-side views survive a reload |
 | `GET /api/files?t=` | yes | `{ root, files }` |
 | `GET /health` | no | `{ ok: true }` |

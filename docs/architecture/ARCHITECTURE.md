@@ -12,8 +12,7 @@ documented protocol:
 
 - **apps/desktop-agent** owns the files. It is the only thing that touches the disk.
 - **apps/web** is the phone app: a Next.js static export the agent serves. It keeps no
-  data of its own. It replaces **apps/mobile-web** (the v0.1 page, still the default
-  until the new app is verified on a phone, ADR 0002).
+  data of its own. It replaced the v0.1 page (`apps/mobile-web`, removed after parity, ADR 0002).
 - **packages/protocol** is the contract between them. Change it first, then both apps.
 
 ## Desktop agent: layers
@@ -104,32 +103,6 @@ Rules:
 4. `renamed` arrives → the explorer store swaps the path, the sync store releases
    writes under the new name, a toast confirms. An `error` with `op: "rename"`
    releases them under the old name instead.
-
-## Mobile web (legacy): features
-
-Plain ES modules, no framework, no build step. The layout follows the usual
-feature-folder structure, so moving to React or another framework later means
-rewriting components, not reorganising the app.
-
-```
-src/
-├── app/          entry point (main.js), screen switching (router.js), app shell CSS
-├── features/     one folder per feature: components/, api.js, store.js
-│   ├── explorer/       file list, search
-│   ├── editor/         textarea, keybar, status bar, sync state
-│   └── connections/    connection status pill
-├── shared/       used by several features: components/ (dialog, toast), utils/
-├── services/     apiClient (HTTP), socketClient (WebSocket)
-└── styles/       variables.css (design tokens), globals.css, index.css (imports all CSS)
-```
-
-Rules:
-- **Features don't import each other.** Flows that span features (open a file
-  from the explorer in the editor, rename the open file) live in `app/main.js`.
-- **Stores hold state, components touch the DOM.** `store.js` files have no DOM
-  access; components subscribe to them or are called by the app.
-- **Each component's CSS sits next to it** and is listed in `styles/index.css`.
-  Every value comes from a variable in `styles/variables.css`.
 
 ## Where future features go
 

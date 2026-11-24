@@ -61,35 +61,12 @@ closest entry here.
 | `features/explorer/screens/FilesScreen.tsx` | Search, tools, summary, tree |
 | `features/editor/store.ts` | Text and sync state of the open file: seq / sentSeq / ackedSeq, debounced writes, held writes |
 | `features/editor/commands.ts` | Smart Enter, Tab/outdent, quote fixing (textarea; CodeMirror in step 1.4) |
-| `features/editor/screens/EditorScreen.tsx` | Path row, code area, status, code keys |
+| `features/editor/screens/EditorScreen.tsx` | Path row, code area, status, suggestions, code keys |
+| `features/editor/suggest.ts` | Word completion from the file and the language's keywords, typo tolerant; likely next letters |
+| `features/editor/keyboard/Keyboard.tsx` | The Main and Letters keyboards: long press, repeat, space drag, shift |
+| `features/editor/keyboard/targeting.ts` | Which key a touch meant: nearest key, larger targets for likely letters |
+| `features/editor/keyboard/SuggestionBar.tsx` | The strip of three completions above the keys |
+| `features/editor/keyboard/EditorToolbar.tsx` | Undo, Redo, Find, Save, Run |
 | `components/*` | Shared UI from the design boards (Button, Dialog, PathDialog, ConfirmDialog, FileIcon, ...) |
 | `design/tokens.css` | Every colour, size, radius and texture |
 | `design/icons.tsx`, `design/fonts.ts` | Line icons; IBM Plex via `next/font` |
-
-## apps/mobile-web/src (legacy, removed once apps/web is verified)
-
-| Path | Responsibility |
-|---|---|
-| `app/main.js` | Entry point: creates services, wires features, routes agent messages and `[data-action]` clicks; open/create/rename/delete flows |
-| `app/router.js` | `showView()` between the files and editor screens |
-| `app/layout.css` | App shell, views, shared header and toolbar |
-| `features/explorer/explorer.js` | `loadFiles()`: fetch, store, render |
-| `features/explorer/api.js` | `fetchFiles()` |
-| `features/explorer/store.js` | File list state: search, add, replace after rename, remove after delete |
-| `features/explorer/components/FileList.*` | Rows with open, ✎ rename and 🗑 delete buttons |
-| `features/editor/store.js` | Sync state of the open file (seq / sentSeq / ackedSeq), debounced writes, holding writes during a rename or delete |
-| `features/editor/components/CodeEditor.*` | Textarea: smart Enter, Tab/outdent, smart quotes; exports editing commands |
-| `features/editor/components/Keybar.*` | Extra coding keys above the keyboard |
-| `features/editor/components/StatusBar.*` | Cursor position and sync status text |
-| `features/connections/components/ConnectionStatus.*` | "PC connected / offline" pill |
-| `shared/components/PathDialog.*` | Path prompt for New file and Rename, with inline validation |
-| `shared/components/ConfirmDialog.js` | Yes/no dialog for Delete (reuses the `.dialog` styles) |
-| `shared/components/Toast.*`, `Notice.*` | Status messages; full-page notice |
-| `shared/utils/dom.js` | `$`, `el` |
-| `shared/utils/paths.js` | Pure path helpers (tested in `tests/paths.test.js`) |
-| `shared/utils/viewport.js` | Keeps the layout above the iOS keyboard |
-| `services/apiClient.js` | `fetch` wrapper that adds the token |
-| `services/socketClient.js` | WebSocket with auto-reconnect |
-| `styles/variables.css` | Design tokens: every color, size, radius (light and dark) |
-| `styles/globals.css` | Reset and plain element styles |
-| `styles/index.css` | The single stylesheet `index.html` loads; imports all the others |

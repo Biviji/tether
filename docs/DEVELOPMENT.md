@@ -17,14 +17,9 @@ python -m venv .venv
 .venv\Scripts\pip install -r apps\desktop-agent\requirements.txt
 ```
 
-Two phone frontends exist while the new one catches up (ADR 0002):
-
-| Frontend | Folder | Needs | Served with |
-|---|---|---|---|
-| legacy (default for now) | `apps/mobile-web` | nothing, plain ES modules | `dev.ps1` / `dev.sh` |
-| app (new) | `apps/web`, Next.js + TypeScript | Node 24+, built once to `apps/web/out` | `-WebUi app` / `--web-ui app` |
-
-The setup scripts build `apps/web` when Node.js is installed. By hand:
+The phone app (`apps/web`, Next.js + TypeScript) needs Node 24+ and is built once to
+`apps/web/out`, which the agent serves. The setup scripts build it when Node.js is
+installed, and `dev.ps1` / `dev.sh` build it before starting if it's missing. By hand:
 
 ```powershell
 cd apps\web
@@ -39,14 +34,12 @@ npm run dev       # or: live-reloading dev server on http://localhost:3000 (no a
 .\scripts\dev.ps1                          # serves this repo itself, port 8765
 .\scripts\dev.ps1 -Project D:\code\myproj  # serves another project
 .\scripts\dev.ps1 -NoUpdate                # don't check GitHub first
-.\scripts\dev.ps1 -WebUi app               # serve the new apps/web build
 ```
 
 ```bash
 ./scripts/dev.sh                           # macOS and Linux: same options as dev.ps1
 ./scripts/dev.sh ~/code/myproj --port 9000
 ./scripts/dev.sh --no-update --new-token
-./scripts/dev.sh --web-ui app
 ```
 
 Before starting, `dev.ps1` runs `update.ps1` (`dev.sh` runs `update.sh`): if the repo is on `main` with no uncommitted
@@ -68,7 +61,7 @@ Legacy frontend edits show up on reload; `apps/web` edits need `npm run build` (
 serves the new build on the next reload); the agent needs a restart after Python edits.
 
 Settings can also come from environment variables: `TETHER_PORT`, `TETHER_HOST`,
-`TETHER_TOKEN_FILE`, `TETHER_WEB_UI`, `TETHER_WEB_DIR` (see `apps/desktop-agent/src/config.py`).
+`TETHER_TOKEN_FILE`, `TETHER_WEB_DIR` (see `apps/desktop-agent/src/config.py`).
 
 ## Test
 
@@ -76,15 +69,11 @@ Settings can also come from environment variables: `TETHER_PORT`, `TETHER_HOST`,
 # Agent: from apps/desktop-agent
 ..\..\.venv\Scripts\python -m unittest discover -s tests -t .     # or: pytest
 
-# New phone app: from apps/web
+# Phone app: from apps/web
 npm run lint       # ESLint
 npm run typecheck  # TypeScript
 npm test           # Vitest + React Testing Library
 npm run build      # static export
-
-# Legacy frontend: from apps/mobile-web (needs Node 20+)
-npm test          # unit tests (node:test)
-npm run check     # syntax, imports and stylesheet checks
 ```
 
 | Folder | What it tests |
@@ -92,8 +81,7 @@ npm run check     # syntax, imports and stylesheet checks
 | `desktop-agent/tests/unit` | one class at a time, real temp folders |
 | `desktop-agent/tests/integration` | sync session + file service + disk, no network |
 | `desktop-agent/tests/api` | the real app on a free port, over HTTP and WebSocket |
-| `web/tests` | components, stores and core plumbing of the new app, in jsdom |
-| `mobile-web/tests` | pure frontend helpers, and the module/stylesheet checks |
+| `web/tests` | components, stores, editing commands and core plumbing of the phone app, in jsdom |
 
 CI runs both on every push and pull request (`.github/workflows/`).
 
@@ -109,8 +97,6 @@ CI runs both on every push and pull request (`.github/workflows/`).
 - **CSS (apps/web):** one CSS Module per component, every colour, size, radius and
   texture from `src/design/tokens.css`. Match the design boards' HTML/CSS, don't guess.
   Features don't import each other; flows across features live in `src/app/`.
-- **CSS (apps/mobile-web):** BEM class names (`block__element--modifier`), values only from
-  `styles/variables.css`, one CSS file per component, listed in `styles/index.css`.
 - **Commits:** one idea per commit, `type(scope): summary`
   (`feat`, `fix`, `refactor`, `docs`, `test`, `ci`), body explains why.
 - **Decisions** that shape the structure get a numbered ADR in `docs/adr/`.
