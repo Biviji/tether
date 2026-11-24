@@ -137,6 +137,47 @@ describe("Editor screen", () => {
     expect(screen.getAllByRole("status").some((s) => s.textContent?.includes("Blank indent: back one level"))).toBe(true);
   });
 
+  it("suggests names from the file as you type and completes the word on a tap", () => {
+    const { sync, props } = setup();
+    sync.startSession("a.py");
+    act(() => sync.replaceText("target = 5\n"));
+    render(<EditorScreen {...props} />);
+    const box = screen.getByRole("textbox", { name: "File contents" }) as HTMLTextAreaElement;
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+    fireEvent.click(screen.getByRole("button", { name: "Letters" }));
+    for (const name of ["r", "e", "t"]) {
+      fireEvent.pointerDown(screen.getByRole("button", { name }), { clientX: 0 });
+      fireEvent.pointerUp(screen.getByRole("button", { name }));
+    }
+    const bar = screen.getByRole("toolbar", { name: "Suggestions" });
+    expect(bar).toHaveTextContent("return");
+
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Complete as return" }));
+    expect(box.value).toBe("target = 5\nreturn ");
+    expect(box).toHaveFocus();
+    expect(sync.store.get().text).toBe("target = 5\nreturn ");
+
+    for (const name of ["t", "a"]) {
+      fireEvent.pointerDown(screen.getByRole("button", { name }), { clientX: 0 });
+      fireEvent.pointerUp(screen.getByRole("button", { name }));
+    }
+    expect(screen.getByRole("button", { name: "Complete as target" })).toBeInTheDocument();
+  });
+
+  it("keeps the name after the caret when completing in front of it", () => {
+    const { sync, props } = setup();
+    sync.startSession("a.py");
+    act(() => sync.replaceText("seen = 1\nretclass"));
+    render(<EditorScreen {...props} />);
+    const box = screen.getByRole("textbox", { name: "File contents" }) as HTMLTextAreaElement;
+    box.focus();
+    box.setSelectionRange(12, 12);                      // ret|class
+    fireEvent.select(box);
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Complete as return" }));
+    expect(box.value).toBe("seen = 1\nreturn class");
+  });
+
   it("saves now from the toolbar", () => {
     const send = vi.fn(() => true);
     const sync = createSyncStore({ send, isReady: () => true });

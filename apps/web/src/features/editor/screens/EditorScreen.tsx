@@ -10,10 +10,12 @@ import { useStore } from "@/core/store/createStore";
 import { RenameIcon, TrashIcon } from "@/design/icons";
 import {
   caretPosition, duplicateLine, indent, insert, INDENT, keepCaretVisible, moveCaret, outdent, redo,
-  smartBackspace, smartEnter, straightenQuotes, typeChar, undo,
+  replaceRange, smartBackspace, smartEnter, straightenQuotes, typeChar, undo,
 } from "../commands";
 import { EditorToolbar, type ToolbarAction } from "../keyboard/EditorToolbar";
 import { Keyboard, type KeyboardProps } from "../keyboard/Keyboard";
+import { SuggestionBar } from "../keyboard/SuggestionBar";
+import { completion, nextLetters, suggest, vocabulary, wordAt, type Vocabulary } from "../suggest";
 import type { SyncStore } from "../store";
 import styles from "./EditorScreen.module.css";
 
@@ -38,6 +40,9 @@ export function EditorScreen({ sync, online, project, onRename, onDelete, onBrow
   const area = useRef<HTMLTextAreaElement>(null);
   const [caret, setCaret] = useState({ line: 1, column: 1 });
   const [hint, setHint] = useState<{ id: number; tag: string; text: string } | null>(null);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  /** The names around the caret, worked out once per text and caret position. */
+  const typing = useRef<{ text: string; caret: number; prefix: string; words: Vocabulary } | null>(null);
 
   // Text replaced from outside (opened, a PC edit): redraw, keeping the caret and scroll.
   useLayoutEffect(() => {
@@ -65,10 +70,35 @@ export function EditorScreen({ sync, online, project, onRename, onDelete, onBrow
   }
 
   const show = (tag: string, message: string) => setHint((h) => ({ id: (h?.id ?? 0) + 1, tag, text: message }));
+  /** The word being typed and the names known in this file (none while text is selected). */
+  const typingNow = () => {
+    const el = area.current;
+    if (!el || el.selectionStart !== el.selectionEnd) return null;
+    const { value: text, selectionStart: caret } = el;
+    if (typing.current?.caret !== caret || typing.current.text !== text) {
+      const word = wordAt(text, caret);
+      typing.current = { text, caret, prefix: word.prefix, words: vocabulary(text, path, word) };
+    }
+    return typing.current;
+  };
   const updateCaret = () => {
     const el = area.current;
-    if (el) setCaret(caretPosition(el.value, el.selectionStart));
+    if (!el) return;
+    setCaret(caretPosition(el.value, el.selectionStart));
+    const current = typingNow();
+    setSuggestions(current ? suggest(current.prefix, current.words) : []);
   };
+  const likelyNext = () => {
+    const current = typingNow();
+    return current ? nextLetters(current.prefix, current.words) : new Map<string, number>();
+  };
+  const onPick = (word: string) =>
+    run((el) => {
+      // Only what was typed before the caret: a name right after it ("ret|class") stays.
+      const caret = el.selectionStart;
+      const { start } = wordAt(el.value, caret);
+      replaceRange(el, start, caret, completion(word, path, el.value.charAt(caret)));
+    });
   /** Run a command on the code area; edits reach the store through its input event. */
   const run = (command: (el: HTMLTextAreaElement) => void) => {
     const el = area.current;
@@ -175,7 +205,8 @@ export function EditorScreen({ sync, online, project, onRename, onDelete, onBrow
       </div>
 
       <EditorToolbar onAction={onToolbar} />
-      <Keyboard onType={onType} onAction={onAction} onMoveCaret={onMoveCaret} />
+      <SuggestionBar words={suggestions} onPick={onPick} />
+      <Keyboard onType={onType} onAction={onAction} onMoveCaret={onMoveCaret} likelyNext={likelyNext} />
     </section>
   );
 }
