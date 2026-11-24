@@ -48,28 +48,13 @@
   pointer-events: none;
 }
 
+/* The CodeMirror editor fills the area; its look is in ../codemirror/setup.ts. */
 .code {
   flex: 1;
   min-width: 0;
   min-height: 0;
-  margin: 0;
-  padding: var(--space-4) var(--space-6);
-  border: 0;
   border-top: 1px solid var(--color-border-soft);
-  resize: none;
-  outline: none;
-  background: var(--color-bg);
-  color: var(--color-text);
-  caret-color: var(--color-accent);
-  font-family: var(--font-code);
-  font-size: var(--font-size-code-input);
-  line-height: var(--line-height-code);
-  white-space: pre;
-  tab-size: 4;
-}
-
-.code:disabled {
-  opacity: 0.5;
+  overflow: hidden;
 }
 
 .status {

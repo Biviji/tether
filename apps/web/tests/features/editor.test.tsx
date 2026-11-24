@@ -1,59 +1,10 @@
+import { EditorView } from "@codemirror/view";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { caretPosition, outdent, smartEnter, straightenQuotes } from "@/features/editor/commands";
+import { describe, expect, it, vi } from "vitest";
 import { EditorScreen } from "@/features/editor/screens/EditorScreen";
 import { createSyncStore } from "@/features/editor/store";
-
-// jsdom has no execCommand, so the commands take their setRangeText path here.
-function area(value: string, caret = value.length) {
-  const el = document.createElement("textarea");
-  document.body.append(el);
-  el.value = value;
-  el.setSelectionRange(caret, caret);
-  return el;
-}
-
-describe("editing commands", () => {
-  afterEach(() => document.querySelectorAll("body > textarea").forEach((el) => el.remove()));
-
-  it("keeps the indent on Enter and adds one after a colon or brace", () => {
-    const el = area("    x = 1");
-    smartEnter(el);
-    expect(el.value).toBe("    x = 1\n    ");
-    const block = area("def f():");
-    smartEnter(block);
-    expect(block.value).toBe("def f():\n    ");
-    const brace = area("if (a) {");
-    smartEnter(brace);
-    expect(brace.value).toBe("if (a) {\n    ");
-  });
-
-  it("outdents by up to one level and keeps the caret on its text", () => {
-    const el = area("        pass");
-    outdent(el);
-    expect(el.value).toBe("    pass");
-    expect(el.selectionStart).toBe(8);
-    const short = area("  x");
-    outdent(short);
-    expect(short.value).toBe("x");
-  });
-
-  it("straightens iOS smart quotes in code but not in prose", () => {
-    const code = area("print(“hi” + ‘x’)");
-    straightenQuotes(code, "a.py");
-    expect(code.value).toBe(`print("hi" + 'x')`);
-    const prose = area("“quote”");
-    straightenQuotes(prose, "notes.md");
-    expect(prose.value).toBe("“quote”");
-  });
-
-  it("reports line and column", () => {
-    expect(caretPosition("ab\ncde", 5)).toEqual({ line: 2, column: 3 });
-    expect(caretPosition("", 0)).toEqual({ line: 1, column: 1 });
-  });
-});
 
 describe("Editor screen", () => {
   function setup() {
@@ -61,6 +12,17 @@ describe("Editor screen", () => {
     const props = { sync, online: true, project: "tether", onRename: vi.fn(), onDelete: vi.fn(), onBrowse: vi.fn() };
     return { sync, props };
   }
+  const code = () => screen.getByRole("textbox", { name: "File contents" });
+  const editor = () => EditorView.findFromDOM(code())!;
+  const text = () => editor().state.doc.toString();
+  const caretTo = (pos: number) => act(() => editor().dispatch({ selection: { anchor: pos } }));
+  /** Typing on a hardware keyboard: an edit that comes from the editor itself. */
+  const typeOnHardware = (insert: string) =>
+    act(() => editor().dispatch({ changes: { from: editor().state.selection.main.head, insert }, userEvent: "input.type" }));
+  const tapKey = (name: string) => {
+    fireEvent.pointerDown(screen.getByRole("button", { name }), { clientX: 0 });
+    fireEvent.pointerUp(screen.getByRole("button", { name }));
+  };
 
   it("asks to open a file when none is open", async () => {
     const { props } = setup();
@@ -73,18 +35,39 @@ describe("Editor screen", () => {
     const { sync, props } = setup();
     sync.startSession("leetcode/two_sum.py");
     render(<EditorScreen {...props} />);
-    expect(screen.getByRole("textbox", { name: "File contents" })).toBeDisabled();       // until opened arrives
+    expect(code()).toHaveAttribute("contenteditable", "false");            // until opened arrives
     expect(screen.getByText("opening…")).toBeInTheDocument();
 
     act(() => sync.replaceText("class Solution:\n"));
-    const box = screen.getByRole("textbox", { name: "File contents" }) as HTMLTextAreaElement;
-    expect(box).toBeEnabled();
-    expect(box.value).toBe("class Solution:\n");
-    expect(screen.getByRole("status")).toHaveTextContent("✓ on PC");
+    expect(code()).toHaveAttribute("contenteditable", "true");
+    expect(text()).toBe("class Solution:\n");
+    expect(screen.getByRole("status")).toHaveTextContent("✓ on PC");         // the PC's text isn't sent back
 
-    fireEvent.input(box, { target: { value: "class Solution:\n    pass\n" } });
+    caretTo(text().length);
+    typeOnHardware("    pass\n");
     expect(sync.store.get()).toMatchObject({ text: "class Solution:\n    pass\n", unsaved: true });
     expect(screen.getByRole("status")).toHaveTextContent("saving…");
+  });
+
+  it("shows an edit from the PC without moving the caret", () => {
+    const { sync, props } = setup();
+    sync.startSession("a.py");
+    act(() => sync.replaceText("a = 1\nb = 2\n"));
+    render(<EditorScreen {...props} />);
+    caretTo(9);                                                            // b =| 2
+    act(() => sync.replaceText("# top\na = 1\nb = 2\n"));
+    expect(text()).toBe("# top\na = 1\nb = 2\n");
+    expect(editor().state.selection.main.head).toBe(15);                   // still after "b ="
+    expect(screen.getByRole("status")).toHaveTextContent("✓ on PC");
+  });
+
+  it("highlights code by its language and numbers the lines", () => {
+    const { sync, props } = setup();
+    sync.startSession("a.py");
+    act(() => sync.replaceText("def f():\n    return 1\n"));
+    const { container } = render(<EditorScreen {...props} />);
+    expect(container.querySelector(".cm-lineNumbers")).toHaveTextContent("123");
+    expect(container.querySelectorAll(".cm-content span[class]").length).toBeGreaterThan(0);   // highlighted tokens
   });
 
   it("says edits wait while offline", () => {
@@ -92,7 +75,7 @@ describe("Editor screen", () => {
     sync.startSession("a.py");
     act(() => sync.replaceText(""));
     render(<EditorScreen {...props} online={false} />);
-    fireEvent.input(screen.getByRole("textbox"), { target: { value: "x" } });
+    typeOnHardware("x");
     expect(screen.getByRole("status")).toHaveTextContent("offline, will sync");
   });
 
@@ -107,21 +90,32 @@ describe("Editor screen", () => {
     expect(props.onDelete).toHaveBeenCalledWith("leetcode/two_sum.py");
   });
 
-  it("hides the phone keyboard and types with Tether's own, keeping the focus", () => {
+  it("hides the phone keyboard and types with Tether's own", () => {
     const { sync, props } = setup();
     sync.startSession("a.py");
     act(() => sync.replaceText(""));
     render(<EditorScreen {...props} />);
-    const box = screen.getByRole("textbox", { name: "File contents" }) as HTMLTextAreaElement;
-    expect(box).toHaveAttribute("inputmode", "none");
-    box.focus();
-    for (const name of ["(", "Indent"]) {
-      fireEvent.pointerDown(screen.getByRole("button", { name }), { clientX: 0 });
-      fireEvent.pointerUp(screen.getByRole("button", { name }));
-    }
-    expect(box.value).toBe("(    )");
-    expect(box).toHaveFocus();
+    expect(code()).toHaveAttribute("inputmode", "none");
+    tapKey("(");
+    tapKey("Indent");
+    expect(text()).toBe("(    )");
     expect(sync.store.get().text).toBe("(    )");
+  });
+
+  it("undoes and redoes typing from the toolbar", () => {
+    const { sync, props } = setup();
+    sync.startSession("a.py");
+    act(() => sync.replaceText("x"));
+    render(<EditorScreen {...props} />);
+    caretTo(1);
+    tapKey("=");
+    expect(text()).toBe("x=");
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Undo" }));
+    expect(text()).toBe("x");                                              // the PC's text stays
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Undo" }));
+    expect(text()).toBe("x");
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Redo" }));
+    expect(text()).toBe("x=");
   });
 
   it("shows the smart backspace hint when it removes an indent level", () => {
@@ -129,11 +123,9 @@ describe("Editor screen", () => {
     sync.startSession("a.py");
     act(() => sync.replaceText("if x:\n        "));
     render(<EditorScreen {...props} />);
-    const box = screen.getByRole("textbox", { name: "File contents" }) as HTMLTextAreaElement;
-    box.setSelectionRange(box.value.length, box.value.length);
-    fireEvent.pointerDown(screen.getByRole("button", { name: "Smart backspace" }), { clientX: 0 });
-    fireEvent.pointerUp(screen.getByRole("button", { name: "Smart backspace" }));
-    expect(box.value).toBe("if x:\n    ");
+    caretTo(text().length);
+    tapKey("Smart backspace");
+    expect(text()).toBe("if x:\n    ");
     expect(screen.getAllByRole("status").some((s) => s.textContent?.includes("Blank indent: back one level"))).toBe(true);
   });
 
@@ -142,26 +134,16 @@ describe("Editor screen", () => {
     sync.startSession("a.py");
     act(() => sync.replaceText("target = 5\n"));
     render(<EditorScreen {...props} />);
-    const box = screen.getByRole("textbox", { name: "File contents" }) as HTMLTextAreaElement;
-    box.focus();
-    box.setSelectionRange(box.value.length, box.value.length);
+    caretTo(text().length);
     fireEvent.click(screen.getByRole("button", { name: "Letters" }));
-    for (const name of ["r", "e", "t"]) {
-      fireEvent.pointerDown(screen.getByRole("button", { name }), { clientX: 0 });
-      fireEvent.pointerUp(screen.getByRole("button", { name }));
-    }
-    const bar = screen.getByRole("toolbar", { name: "Suggestions" });
-    expect(bar).toHaveTextContent("return");
+    for (const name of ["r", "e", "t"]) tapKey(name);
+    expect(screen.getByRole("toolbar", { name: "Suggestions" })).toHaveTextContent("return");
 
     fireEvent.pointerDown(screen.getByRole("button", { name: "Complete as return" }));
-    expect(box.value).toBe("target = 5\nreturn ");
-    expect(box).toHaveFocus();
+    expect(text()).toBe("target = 5\nreturn ");
     expect(sync.store.get().text).toBe("target = 5\nreturn ");
 
-    for (const name of ["t", "a"]) {
-      fireEvent.pointerDown(screen.getByRole("button", { name }), { clientX: 0 });
-      fireEvent.pointerUp(screen.getByRole("button", { name }));
-    }
+    for (const name of ["t", "a"]) tapKey(name);
     expect(screen.getByRole("button", { name: "Complete as target" })).toBeInTheDocument();
   });
 
@@ -170,12 +152,26 @@ describe("Editor screen", () => {
     sync.startSession("a.py");
     act(() => sync.replaceText("seen = 1\nretclass"));
     render(<EditorScreen {...props} />);
-    const box = screen.getByRole("textbox", { name: "File contents" }) as HTMLTextAreaElement;
-    box.focus();
-    box.setSelectionRange(12, 12);                      // ret|class
-    fireEvent.select(box);
+    caretTo(12);                                                           // ret|class
     fireEvent.pointerDown(screen.getByRole("button", { name: "Complete as return" }));
-    expect(box.value).toBe("seen = 1\nreturn class");
+    expect(text()).toBe("seen = 1\nreturn class");
+  });
+
+  it("starts fresh when another file opens", () => {
+    const { sync, props } = setup();
+    sync.startSession("a.py");
+    act(() => sync.replaceText("a"));
+    render(<EditorScreen {...props} />);
+    caretTo(1);
+    tapKey("=");
+    act(() => {
+      sync.endSession();
+      sync.startSession("b.py");
+      sync.replaceText("b");
+    });
+    expect(text()).toBe("b");
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Undo" }));
+    expect(text()).toBe("b");                                              // a.py's typing isn't undone here
   });
 
   it("saves now from the toolbar", () => {
@@ -184,7 +180,7 @@ describe("Editor screen", () => {
     sync.startSession("a.py");
     act(() => sync.replaceText(""));
     render(<EditorScreen sync={sync} online project={null} onRename={vi.fn()} onDelete={vi.fn()} onBrowse={vi.fn()} />);
-    fireEvent.input(screen.getByRole("textbox", { name: "File contents" }), { target: { value: "x" } });
+    typeOnHardware("x");
     fireEvent.pointerDown(screen.getByRole("button", { name: "Save" }));
     expect(send).toHaveBeenCalledWith({ type: "write", path: "a.py", content: "x", seq: 1 });
     expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();

@@ -1,93 +1,125 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { duplicateLine, moveCaret, smartBackspace, smartEnter, typeChar } from "@/features/editor/commands";
+import { EditorSelection, EditorState, Transaction } from "@codemirror/state";
+import { describe, expect, it } from "vitest";
+import {
+  caretPosition, complete, duplicateLine, fromPC, moveCaret, outdent, smartBackspaceOf, smartEnter, straightQuotes,
+  typeChar, type Command,
+} from "@/features/editor/commands";
 
-// jsdom has no execCommand, so the commands take their setRangeText path here.
-function area(value: string, start = value.length, end = start) {
-  const el = document.createElement("textarea");
-  document.body.append(el);
-  el.value = value;
-  el.setSelectionRange(start, end);
-  return el;
+/** An editor state with the text and the caret (or selection) at the given offsets. */
+function state(text: string, start = text.length, end = start, path: string | null = "a.py") {
+  return EditorState.create({ doc: text, selection: EditorSelection.single(start, end), extensions: straightQuotes(path) });
 }
-const caretAt = (el: HTMLTextAreaElement) => `${el.value.slice(0, el.selectionStart)}|${el.value.slice(el.selectionStart)}`;
+/** Run commands one after another, like key presses. */
+function press(s: EditorState, ...commands: Command[]) {
+  for (const command of commands) {
+    const spec = command(s);
+    if (spec) s = s.update(spec).state;
+  }
+  return s;
+}
+const caretAt = (s: EditorState) => {
+  const doc = s.doc.toString();
+  const head = s.selection.main.head;
+  return `${doc.slice(0, head)}|${doc.slice(head)}`;
+};
 
 describe("keyboard commands", () => {
-  afterEach(() => document.querySelectorAll("body > textarea").forEach((el) => el.remove()));
-
   it("closes brackets and quotes, and steps over a closer that's already there", () => {
-    const el = area("x = ");
-    typeChar(el, "(");
-    expect(caretAt(el)).toBe("x = (|)");
-    typeChar(el, '"');
-    expect(caretAt(el)).toBe('x = ("|")');
-    typeChar(el, '"');
-    typeChar(el, ")");
-    expect(caretAt(el)).toBe('x = ("")|');
+    let s = press(state("x = "), typeChar("("));
+    expect(caretAt(s)).toBe("x = (|)");
+    s = press(s, typeChar('"'));
+    expect(caretAt(s)).toBe('x = ("|")');
+    s = press(s, typeChar('"'), typeChar(")"));
+    expect(caretAt(s)).toBe('x = ("")|');
   });
 
   it("does not pair a quote inside a word or an opener before a word", () => {
-    const word = area("don");
-    typeChar(word, "'");
-    expect(caretAt(word)).toBe("don'|");
-    const before = area("x", 0);
-    typeChar(before, "(");
-    expect(caretAt(before)).toBe("(|x");
+    expect(caretAt(press(state("don"), typeChar("'")))).toBe("don'|");
+    expect(caretAt(press(state("x", 0), typeChar("(")))).toBe("(|x");
   });
 
   it("wraps a selection in the pair", () => {
-    const el = area("a + b", 0, 5);
-    typeChar(el, "(");
-    expect(el.value).toBe("(a + b)");
+    expect(press(state("a + b", 0, 5), typeChar("(")).doc.toString()).toBe("(a + b)");
   });
 
   it("smart backspace: one indent level, pairs, line joins, characters", () => {
-    const indent = area("if x:\n        ");
-    expect(smartBackspace(indent)).toBe("indent");
-    expect(caretAt(indent)).toBe("if x:\n    |");
-    const odd = area("      ");
-    smartBackspace(odd);
-    expect(odd.value).toBe("    ");
-    const pair = area("f()", 2);
-    expect(smartBackspace(pair)).toBe("pair");
-    expect(caretAt(pair)).toBe("f|");
-    const join = area("a\nb", 2);
-    expect(smartBackspace(join)).toBe("join");
-    expect(caretAt(join)).toBe("a|b");
-    const emoji = area("x😀");
-    smartBackspace(emoji);
-    expect(emoji.value).toBe("x");
-    expect(smartBackspace(area(""))).toBe("none");
+    const back = (s: EditorState) => {
+      const { spec, kind } = smartBackspaceOf(s);
+      return { kind, after: spec ? s.update(spec).state : s };
+    };
+    const indent = back(state("if x:\n        "));
+    expect(indent.kind).toBe("indent");
+    expect(caretAt(indent.after)).toBe("if x:\n    |");
+    expect(back(state("      ")).after.doc.toString()).toBe("    ");
+    const pair = back(state("f()", 2));
+    expect(pair.kind).toBe("pair");
+    expect(caretAt(pair.after)).toBe("f|");
+    const join = back(state("a\nb", 2));
+    expect(join.kind).toBe("join");
+    expect(caretAt(join.after)).toBe("a|b");
+    expect(back(state("x😀")).after.doc.toString()).toBe("x");
+    expect(back(state("")).kind).toBe("none");
+    expect(back(state("abc", 0, 2)).after.doc.toString()).toBe("c");
+  });
+
+  it("keeps the indent on Enter and adds one after a colon or brace", () => {
+    expect(press(state("    x = 1"), smartEnter).doc.toString()).toBe("    x = 1\n    ");
+    expect(press(state("def f():"), smartEnter).doc.toString()).toBe("def f():\n    ");
+    expect(press(state("if (a) {"), smartEnter).doc.toString()).toBe("if (a) {\n    ");
   });
 
   it("Enter between braces puts the closer on its own line", () => {
-    const el = area("if (a) {}", 8);
-    smartEnter(el);
-    expect(caretAt(el)).toBe("if (a) {\n    |\n}");
+    expect(caretAt(press(state("if (a) {}", 8), smartEnter))).toBe("if (a) {\n    |\n}");
+  });
+
+  it("outdents by up to one level and keeps the caret on its text", () => {
+    const s = press(state("        pass"), outdent);
+    expect(s.doc.toString()).toBe("    pass");
+    expect(s.selection.main.head).toBe(8);
+    expect(press(state("  x"), outdent).doc.toString()).toBe("x");
+    expect(outdent(state("x"))).toBeNull();
   });
 
   it("duplicates the current line", () => {
-    const el = area("a = 1\nb = 2", 2);
-    duplicateLine(el);
-    expect(caretAt(el)).toBe("a = 1\na |= 1\nb = 2");
+    expect(caretAt(press(state("a = 1\nb = 2", 2), duplicateLine))).toBe("a = 1\na |= 1\nb = 2");
   });
 
   it("moves the caret by characters and lines, keeping the column", () => {
-    const el = area("abcd\nxy\nlonger", 3);
-    moveCaret(el, "down");
-    expect(caretAt(el)).toBe("abcd\nxy|\nlonger");      // clamped to the short line
-    moveCaret(el, "down");
-    expect(caretAt(el)).toBe("abcd\nxy\nlo|nger");
-    moveCaret(el, "up", 2);
-    expect(caretAt(el)).toBe("ab|cd\nxy\nlonger");
-    moveCaret(el, "left", 5);
-    expect(el.selectionStart).toBe(0);
-    moveCaret(el, "right", 100);
-    expect(el.selectionStart).toBe(el.value.length);
+    let s = press(state("abcd\nxy\nlonger", 3), moveCaret("down"));
+    expect(caretAt(s)).toBe("abcd\nxy|\nlonger");      // clamped to the short line
+    s = press(s, moveCaret("down"));
+    expect(caretAt(s)).toBe("abcd\nxy\nlo|nger");
+    s = press(s, moveCaret("up", 2));
+    expect(caretAt(s)).toBe("ab|cd\nxy\nlonger");
+    expect(press(s, moveCaret("left", 5)).selection.main.head).toBe(0);
+    expect(press(s, moveCaret("right", 100)).selection.main.head).toBe(s.doc.length);
   });
 
   it("collapses a selection before moving", () => {
-    const el = area("abcdef", 1, 4);
-    moveCaret(el, "right");
-    expect([el.selectionStart, el.selectionEnd]).toEqual([4, 4]);
+    const s = press(state("abcdef", 1, 4), moveCaret("right"));
+    expect([s.selection.main.from, s.selection.main.to]).toEqual([4, 4]);
+  });
+
+  it("completes only the part of the word before the caret", () => {
+    expect(caretAt(press(state("retclass", 3), complete(0, "return ")))).toBe("return |class");
+  });
+});
+
+describe("editing rules", () => {
+  it("straightens iOS smart quotes in code but not in prose", () => {
+    const typed = (s: EditorState, text: string) => s.update({ changes: { from: s.doc.length, insert: text } }).state.doc.toString();
+    expect(typed(state("print("), "“hi” + ‘x’)")).toBe(`print("hi" + 'x')`);
+    expect(typed(state("", 0, 0, "notes.md"), "“quote”")).toBe("“quote”");
+  });
+
+  it("leaves text from the PC exactly as it is", () => {
+    const s = state("");
+    const fromThePC = s.update({ changes: { from: 0, insert: "“as on disk”" }, annotations: [fromPC.of(true), Transaction.addToHistory.of(false)] });
+    expect(fromThePC.state.doc.toString()).toBe("“as on disk”");
+  });
+
+  it("reports line and column", () => {
+    expect(caretPosition(state("ab\ncde", 5))).toEqual({ line: 2, column: 3 });
+    expect(caretPosition(state("", 0))).toEqual({ line: 1, column: 1 });
   });
 });

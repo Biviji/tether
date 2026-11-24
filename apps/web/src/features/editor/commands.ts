@@ -1,204 +1,187 @@
 /**
- * Editing commands for the code textarea, used by the on-screen keyboard and hardware keys.
- * Every change goes through replaceRange(), which uses execCommand where the browser has
- * it, so the browser's own undo and redo keep working; otherwise (jsdom) it edits the
- * value and fires "input". CodeMirror replaces this in step 1.4.
+ * Editing commands for code, used by the on-screen keyboard and by hardware keys.
+ *
+ * Each one reads a CodeMirror EditorState and returns the transaction that does the edit
+ * (or null when there is nothing to do), so they are plain functions, easy to test, and
+ * every edit lands in CodeMirror's own undo history. `run(view, command)` applies one.
+ * Only the main selection is used: the phone never makes several.
  */
+import { Annotation, EditorSelection, EditorState, Transaction, type Extension, type TransactionSpec } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
 
 export const INDENT = "    ";
-const PROSE_FILE = /\.(md|txt)$/i;          // files where curly quotes are allowed
+const PROSE_FILE = /\.(md|markdown|txt)$/i;     // files where curly quotes are allowed
 const CURLY_QUOTES = /[“”‘’]/;
-const OPENS_BLOCK = /[:{[(]\s*$/;           // a line ending that should indent the next one
+const OPENS_BLOCK = /[:{[(]\s*$/;               // a line ending that should indent the next one
 const PAIRS: Record<string, string> = { "(": ")", "[": "]", "{": "}", '"': '"', "'": "'", "`": "`" };
 const CLOSERS = new Set([")", "]", "}", '"', "'", "`"]);
 
-type Area = HTMLTextAreaElement;
+export type Command = (state: EditorState) => TransactionSpec | null;
 
-const lineStartOf = (text: string, offset: number) => text.lastIndexOf("\n", offset - 1) + 1;
-function lineEndOf(text: string, offset: number) {
-  const end = text.indexOf("\n", offset);
-  return end < 0 ? text.length : end;
+/** Marks a change that came from the PC: it is shown, never sent back or rewritten. */
+export const fromPC = Annotation.define<boolean>();
+
+/** Apply a command to the editor, keeping the caret in view. Returns whether it did anything. */
+export function run(view: EditorView, command: Command): boolean {
+  const spec = command(view.state);
+  if (!spec) return false;
+  view.dispatch({ scrollIntoView: true, userEvent: "input", ...spec });
+  return true;
 }
 
-/** Replace [start, end) with text and put the caret at `caret` (default: after the text). */
-export function replaceRange(el: Area, start: number, end: number, text: string, caret = start + text.length): void {
-  el.focus();
-  el.setSelectionRange(start, end);
-  const ok = text
-    ? document.execCommand?.("insertText", false, text)
-    : start === end || document.execCommand?.("delete");
-  if (!ok) {
-    el.setRangeText(text, start, end, "end");
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-  }
-  el.setSelectionRange(caret, caret);
+const main = (state: EditorState) => state.selection.main;
+
+/** Replace [from, to) with text and put the caret at `caret` (default: after the text). */
+function replace(from: number, to: number, text: string, caret = from + text.length): TransactionSpec {
+  return { changes: { from, to, insert: text }, selection: EditorSelection.cursor(caret) };
 }
 
-export function insert(el: Area, text: string): void {
-  replaceRange(el, el.selectionStart, el.selectionEnd, text);
-}
+export const insert = (text: string): Command => (state) => {
+  const { from, to } = main(state);
+  return replace(from, to, text);
+};
 
 /**
  * Type a character from the keyboard. Openers close themselves ("(" -> "()" with the
  * caret inside) unless a word follows; typing a closer that is already next just steps
  * over it. Quotes only pair at a word boundary, so it's and don't stay single.
  */
-export function typeChar(el: Area, ch: string): void {
-  const { value, selectionStart: start, selectionEnd: end } = el;
-  const next = value.charAt(end);
-  const prev = value.charAt(start - 1);
-  if (start === end && CLOSERS.has(ch) && next === ch) {
-    el.setSelectionRange(start + 1, start + 1);
-    return;
-  }
+export const typeChar = (ch: string): Command => (state) => {
+  const { from: start, to: end } = main(state);
+  const doc = state.doc;
+  const next = doc.sliceString(end, end + 1);
+  const prev = doc.sliceString(Math.max(0, start - 1), start);
+  if (start === end && CLOSERS.has(ch) && next === ch) return { selection: EditorSelection.cursor(start + 1) };
   const close = PAIRS[ch];
   const isQuote = ch === '"' || ch === "'" || ch === "`";
   const freeAfter = next === "" || /[\s)\]},;:]/.test(next);
   const freeBefore = !isQuote || prev === "" || /[\s([{=,:]/.test(prev);
   if (close && freeAfter && freeBefore) {
-    const selected = value.slice(start, end);
-    replaceRange(el, start, end, ch + selected + close, start + 1 + selected.length);
-    return;
+    const selected = doc.sliceString(start, end);
+    return replace(start, end, ch + selected + close, start + 1 + selected.length);
   }
-  insert(el, ch);
-}
+  return replace(start, end, ch);
+};
 
-export function smartEnter(el: Area): void {
-  const { value, selectionStart: start, selectionEnd: end } = el;
-  const line = value.slice(lineStartOf(value, start), start);
-  const indent = /^[ \t]*/.exec(line)?.[0] ?? "";
-  const opens = OPENS_BLOCK.test(line);
-  const prev = value.charAt(start - 1);
+/** Enter that keeps the indent, adds one after a colon or opener, and splits {|} over three lines. */
+export const smartEnter: Command = (state) => {
+  const { from: start, to: end } = main(state);
+  const line = state.doc.lineAt(start);
+  const before = state.doc.sliceString(line.from, start);
+  const indent = /^[ \t]*/.exec(before)?.[0] ?? "";
+  const prev = state.doc.sliceString(Math.max(0, start - 1), start);
   // Between a pair like {|} the closer goes to its own line under the opener.
-  if (start === end && "([{".includes(prev) && prev !== "" && value.charAt(start) === PAIRS[prev]) {
+  if (start === end && "([{".includes(prev) && prev !== "" && state.doc.sliceString(start, start + 1) === PAIRS[prev]) {
     const inner = "\n" + indent + INDENT;
-    replaceRange(el, start, end, inner + "\n" + indent, start + inner.length);
-    return;
+    return replace(start, end, inner + "\n" + indent, start + inner.length);
   }
-  insert(el, "\n" + indent + (opens ? INDENT : ""));
-}
+  return replace(start, end, "\n" + indent + (OPENS_BLOCK.test(before) ? INDENT : ""));
+};
+
+export type BackspaceKind = "selection" | "indent" | "pair" | "join" | "char" | "none";
 
 /**
  * Backspace that knows about code: deletes a selection; inside blank indentation goes
  * back one indent level; at the start of a line joins it to the previous one; deletes an
- * empty pair "(|)" as a whole; otherwise one character. Returns what it did, for the hint.
+ * empty pair "(|)" as a whole; otherwise one character. Also says what it did, for the hint.
  */
-export function smartBackspace(el: Area): "selection" | "indent" | "pair" | "join" | "char" | "none" {
-  const { value, selectionStart: start, selectionEnd: end } = el;
-  if (start !== end) {
-    replaceRange(el, start, end, "");
-    return "selection";
-  }
-  if (start === 0) return "none";
-  const lineStart = lineStartOf(value, start);
-  const before = value.slice(lineStart, start);
+export function smartBackspaceOf(state: EditorState): { spec: TransactionSpec | null; kind: BackspaceKind } {
+  const { from: start, to: end } = main(state);
+  if (start !== end) return { spec: replace(start, end, ""), kind: "selection" };
+  if (start === 0) return { spec: null, kind: "none" };
+  const line = state.doc.lineAt(start);
+  const before = state.doc.sliceString(line.from, start);
   if (before.length > 0 && /^ +$/.test(before)) {
     const back = before.length % INDENT.length || INDENT.length;
-    replaceRange(el, start - back, start, "");
-    return "indent";
+    return { spec: replace(start - back, start, ""), kind: "indent" };
   }
-  const prev = value.charAt(start - 1);
-  if (PAIRS[prev] && value.charAt(start) === PAIRS[prev]) {
-    replaceRange(el, start - 1, start + 1, "");
-    return "pair";
+  const prev = state.doc.sliceString(start - 1, start);
+  if (PAIRS[prev] && state.doc.sliceString(start, start + 1) === PAIRS[prev]) {
+    return { spec: replace(start - 1, start + 1, ""), kind: "pair" };
   }
-  if (start === lineStart) {
-    replaceRange(el, start - 1, start, "");
-    return "join";
-  }
+  if (start === line.from) return { spec: replace(start - 1, start, ""), kind: "join" };
   // Don't split an emoji or other surrogate pair.
   const width = /[\uDC00-\uDFFF]/.test(prev) && start >= 2 ? 2 : 1;
-  replaceRange(el, start - width, start, "");
-  return "char";
+  return { spec: replace(start - width, start, ""), kind: "char" };
 }
 
-export function indent(el: Area): void {
-  insert(el, INDENT);
-}
+export const smartBackspace: Command = (state) => smartBackspaceOf(state).spec;
 
-export function outdent(el: Area): void {
-  const { value, selectionStart: caret } = el;
-  const start = lineStartOf(value, caret);
+export const indent: Command = insert(INDENT);
+
+/** Remove up to one indent level from the start of the caret's line, keeping the caret on its text. */
+export const outdent: Command = (state) => {
+  const caret = main(state).head;
+  const line = state.doc.lineAt(caret);
   let n = 0;
-  while (n < INDENT.length && value.charAt(start + n) === " ") n++;
-  if (!n) return;
-  replaceRange(el, start, start + n, "", Math.max(start, caret - n));
-}
+  while (n < INDENT.length && line.text.charAt(n) === " ") n++;
+  if (!n) return null;
+  return replace(line.from, line.from + n, "", Math.max(line.from, caret - n));
+};
 
 /** Copy the current line below itself and move the caret to the copy. */
-export function duplicateLine(el: Area): void {
-  const { value, selectionStart: caret } = el;
-  const start = lineStartOf(value, caret);
-  const end = lineEndOf(value, caret);
-  const line = value.slice(start, end);
-  replaceRange(el, end, end, "\n" + line, end + 1 + (caret - start));
-}
+export const duplicateLine: Command = (state) => {
+  const caret = main(state).head;
+  const line = state.doc.lineAt(caret);
+  return replace(line.to, line.to, "\n" + line.text, line.to + 1 + (caret - line.from));
+};
 
 /** Move the caret by characters (left/right) or lines (up/down), keeping the column. */
-export function moveCaret(el: Area, direction: "left" | "right" | "up" | "down", by = 1): void {
-  const { value } = el;
-  let pos = el.selectionStart === el.selectionEnd || direction === "left" || direction === "up" ? el.selectionStart : el.selectionEnd;
-  if (el.selectionStart !== el.selectionEnd && (direction === "left" || direction === "right")) {
-    el.setSelectionRange(pos, pos);                     // first press just collapses the selection
-    return;
+export const moveCaret = (direction: "left" | "right" | "up" | "down", by = 1): Command => (state) => {
+  const sel = main(state);
+  const doc = state.doc;
+  if (!sel.empty && (direction === "left" || direction === "right")) {
+    return { selection: EditorSelection.cursor(direction === "left" ? sel.from : sel.to) };   // collapse first
   }
+  let pos = direction === "left" || direction === "up" ? sel.from : sel.to;
   for (let i = 0; i < by; i++) {
     if (direction === "left") pos = Math.max(0, pos - 1);
-    else if (direction === "right") pos = Math.min(value.length, pos + 1);
+    else if (direction === "right") pos = Math.min(doc.length, pos + 1);
     else {
-      const start = lineStartOf(value, pos);
-      const column = pos - start;
-      if (direction === "up") {
-        if (start === 0) {
-          pos = 0;
-          break;
-        }
-        const prevStart = lineStartOf(value, start - 1);
-        pos = Math.min(prevStart + column, start - 1);
-      } else {
-        const end = lineEndOf(value, pos);
-        if (end === value.length) {
-          pos = value.length;
-          break;
-        }
-        pos = Math.min(end + 1 + column, lineEndOf(value, end + 1));
+      const line = doc.lineAt(pos);
+      const column = pos - line.from;
+      if (direction === "up" ? line.number === 1 : line.number === doc.lines) {
+        pos = direction === "up" ? 0 : doc.length;
+        break;
       }
+      const target = doc.line(line.number + (direction === "up" ? -1 : 1));
+      pos = Math.min(target.from + column, target.to);
     }
   }
-  el.focus();
-  el.setSelectionRange(pos, pos);
-  keepCaretVisible(el);
-}
+  return { selection: EditorSelection.cursor(pos) };
+};
 
-/** Scroll the textarea so the caret's line is in view (setSelectionRange alone doesn't on iOS). */
-export function keepCaretVisible(el: Area): void {
-  const lineHeight = Number.parseFloat(getComputedStyle(el).lineHeight) || 20;
-  const line = el.value.slice(0, el.selectionStart).split("\n").length - 1;
-  const top = line * lineHeight;
-  if (top < el.scrollTop) el.scrollTop = top;
-  else if (top + lineHeight * 2 > el.scrollTop + el.clientHeight) el.scrollTop = top + lineHeight * 2 - el.clientHeight;
-}
+/** Replace the word typed before the caret, starting at `from`, with a picked completion. */
+export const complete = (from: number, text: string): Command => (state) => replace(from, main(state).head, text);
 
-export function undo(el: Area): void {
-  el.focus();
-  document.execCommand?.("undo");
-}
-
-export function redo(el: Area): void {
-  el.focus();
-  document.execCommand?.("redo");
-}
-
-/** iOS types curly quotes; code needs straight ones (same length, so the caret stays put). */
-export function straightenQuotes(el: Area, path: string | null): void {
-  if (PROSE_FILE.test(path ?? "") || !CURLY_QUOTES.test(el.value)) return;
-  const { selectionStart, selectionEnd } = el;
-  el.value = el.value.replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
-  el.setSelectionRange(selectionStart, selectionEnd);
+/** iOS types curly quotes; code needs straight ones. Fixes them as they are typed, outside prose files. */
+export function straightQuotes(path: string | null): Extension {
+  if (PROSE_FILE.test(path ?? "")) return [];
+  return EditorState.transactionFilter.of((tr) => {
+    if (!tr.docChanged || tr.annotation(fromPC)) return tr;
+    let curly = false;
+    tr.changes.iterChanges((_a, _b, _c, _d, inserted) => {
+      if (CURLY_QUOTES.test(inserted.toString())) curly = true;
+    });
+    if (!curly) return tr;
+    const changes: Array<{ from: number; to: number; insert: string }> = [];
+    tr.changes.iterChanges((from, to, _c, _d, inserted) => {
+      changes.push({ from, to, insert: inserted.toString().replace(/[“”]/g, '"').replace(/[‘’]/g, "'") });
+    });
+    // Same lengths, so the selection the transaction set still fits.
+    const userEvent = tr.annotation(Transaction.userEvent);
+    return [{
+      changes,
+      selection: tr.selection,
+      scrollIntoView: tr.scrollIntoView,
+      annotations: userEvent ? Transaction.userEvent.of(userEvent) : [],
+    }];
+  });
 }
 
 /** 1-based line and column of the caret. */
-export function caretPosition(text: string, offset: number): { line: number; column: number } {
-  const before = text.slice(0, offset);
-  return { line: before.split("\n").length, column: offset - before.lastIndexOf("\n") };
+export function caretPosition(state: EditorState): { line: number; column: number } {
+  const head = main(state).head;
+  const line = state.doc.lineAt(head);
+  return { line: line.number, column: head - line.from + 1 };
 }
