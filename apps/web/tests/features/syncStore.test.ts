@@ -118,7 +118,7 @@ describe("sync store", () => {
   });
 
   describe("offline", () => {
-    it("keeps edits while offline and resends them after reconnecting, so the phone wins", () => {
+    it("keeps edits while offline and resends them after reconnecting", () => {
       const { sync, sent, setReady, ack } = setup();
       sync.startSession("a.py");
       sync.edit("sent but never acked");
@@ -163,6 +163,58 @@ describe("sync store", () => {
     sync.replaceText("from pc");
     expect(sync.store.get()).toMatchObject({ text: "from pc", loaded: true, unsaved: false });
     expect(sync.store.get().version).toBe(before + 1);
+  });
+
+  describe("merging with the PC", () => {
+    it("says which text it builds on: the one taken over, and the one last saved", () => {
+      const { sync, sent } = setup();
+      sync.startSession("a.py");
+      sync.replaceText("v1", "B1");
+      sync.edit("v1 a");
+      sync.flushNow();
+      expect(sent[0]).toMatchObject({ base: "B1", saved: "B1" });
+      sync.handleAck({ type: "ack", path: "a.py", seq: 1, base: "S1" });
+      sync.edit("v1 ab");
+      sync.flushNow();
+      expect(sent[1]).toMatchObject({ base: "B1", saved: "S1", client: sent[0].client });
+      expect(sent[0].client).toBeTruthy();
+    });
+
+    it("takes over a merged text when nothing was typed since", () => {
+      const { sync, sent } = setup();
+      sync.startSession("a.py");
+      sync.replaceText("v1", "B1");
+      sync.edit("mine");
+      sync.flushNow();
+      expect(sync.handleAck({ type: "ack", path: "a.py", seq: 1, base: "M1", content: "mine + pc", conflicts: 0 })).toBe(true);
+      expect(sync.store.get()).toMatchObject({ text: "mine + pc", unsaved: false });
+      sync.edit("mine + pc!");
+      sync.flushNow();
+      expect(sent[1]).toMatchObject({ base: "M1", saved: "M1" });
+    });
+
+    it("keeps what was typed since, and the versions it really builds on", () => {
+      const { sync, sent } = setup();
+      sync.startSession("a.py");
+      sync.replaceText("v1", "B1");
+      sync.edit("mine");
+      sync.flushNow();
+      sync.edit("mine, typed on");
+      expect(sync.handleAck({ type: "ack", path: "a.py", seq: 1, base: "M1", content: "mine + pc", conflicts: 0 })).toBe(false);
+      expect(sync.store.get()).toMatchObject({ text: "mine, typed on", unsaved: true });
+      sync.flushNow();
+      expect(sent[1]).toMatchObject({ content: "mine, typed on", base: "B1", saved: "B1" });
+    });
+
+    it("sends no versions before a file has one (an older agent)", () => {
+      const { sync, sent } = setup();
+      sync.startSession("a.py");
+      sync.replaceText("v1");
+      sync.edit("x");
+      sync.flushNow();
+      expect(sent[0]).not.toHaveProperty("base");
+      expect(sync.merges()).toBe(false);
+    });
   });
 
   it("ignores edits with no file open", () => {

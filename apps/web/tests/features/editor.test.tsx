@@ -70,6 +70,17 @@ describe("Editor screen", () => {
     expect(container.querySelectorAll(".cm-content span[class]").length).toBeGreaterThan(0);   // highlighted tokens
   });
 
+  it("marks both sides of a conflict", () => {
+    const { sync, props } = setup();
+    sync.startSession("a.py");
+    act(() => sync.replaceText("a\n<<<<<<< phone\nx = 1\n=======\nx = 2\n>>>>>>> PC\nb"));
+    const { container } = render(<EditorScreen {...props} />);
+    const marked = (name: string) => [...container.querySelectorAll(`.cm-conflict-${name}`)].map((l) => l.textContent);
+    expect(marked("mark")).toEqual(["<<<<<<< phone", "=======", ">>>>>>> PC"]);
+    expect(marked("phone")).toEqual(["x = 1"]);
+    expect(marked("pc")).toEqual(["x = 2"]);
+  });
+
   it("says edits wait while offline", () => {
     const { sync, props } = setup();
     sync.startSession("a.py");

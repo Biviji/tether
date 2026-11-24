@@ -21,6 +21,7 @@ import {
 } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { indent, outdent, run, smartBackspace, smartEnter, straightQuotes, type Command } from "../commands";
+import { conflictMarkers } from "./conflicts";
 
 /** The language for a file, from its extension; null for plain text. */
 export function languageFor(path: string | null): LanguageSupport | null {
@@ -131,6 +132,7 @@ export function editorExtensions(path: string | null, ...more: Extension[]): Ext
     syntaxHighlighting(highlight),
     language ?? [],
     theme,
+    conflictMarkers,
     smartKeys,
     keymap.of([...historyKeymap, ...defaultKeymap]),
     straightQuotes(path),
