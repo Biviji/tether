@@ -7,7 +7,7 @@
   height: var(--app-height, 100dvh);
   max-width: var(--size-app-max);
   margin: 0 auto;
-  padding-top: var(--safe-top);
+  padding-top: var(--safe-top-bar);
   background: var(--color-bg);
   overflow: hidden;
 }

@@ -268,9 +268,19 @@
 
   /* ---- Safe areas (notch, home indicator) ---- */
   --safe-top: env(safe-area-inset-top, 0px);
+  /* Since iOS 26 a home-screen app gets a soft system blur behind the status bar that fades
+     out a little below it. Keep the header clear of that fade. */
+  --status-blur-gap: 0px;
+  --safe-top-bar: calc(var(--safe-top) + var(--status-blur-gap));
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   /* How much of the home-indicator area the bottom bar's buttons may sit in. Native tab
      bars keep their items just above the indicator rather than a full inset higher. */
   --home-indicator-overlap: 20px;
   --safe-bottom-bar: max(0px, calc(var(--safe-bottom) - var(--home-indicator-overlap)));
+}
+
+@media (display-mode: standalone) {
+  :root {
+    --status-blur-gap: 10px;
+  }
 }
