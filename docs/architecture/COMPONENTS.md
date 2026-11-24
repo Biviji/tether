@@ -60,7 +60,9 @@ closest entry here.
 | `features/explorer/components/FileMenu.tsx` | Open, New file here, Rename, Copy path, Delete |
 | `features/explorer/screens/FilesScreen.tsx` | Search, tools, summary, tree |
 | `features/editor/store.ts` | Text and sync state of the open file: seq / sentSeq / ackedSeq, debounced writes, held writes |
-| `features/editor/commands.ts` | Smart Enter, Tab/outdent, quote fixing (textarea; CodeMirror in step 1.4) |
+| `features/editor/commands.ts` | Editing rules as CodeMirror commands: smart Enter, Tab/outdent, smart backspace, auto-close pairs, caret moves, quote fixing |
+| `features/editor/codemirror/setup.ts` | CodeMirror 6 extensions: languages by file type, token theme, highlighting, gutter, hardware keys |
+| `features/editor/codemirror/CodeEditor.tsx` | The editor component: one state per file, PC edits applied as a minimal diff outside the undo history |
 | `features/editor/screens/EditorScreen.tsx` | Path row, code area, status, suggestions, code keys |
 | `features/editor/suggest.ts` | Word completion from the file and the language's keywords, typo tolerant; likely next letters |
 | `features/editor/keyboard/Keyboard.tsx` | The Main and Letters keyboards: long press, repeat, space drag, shift |
