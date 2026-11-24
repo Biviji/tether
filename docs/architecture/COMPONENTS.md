@@ -19,7 +19,7 @@ closest entry here.
 | `api/schemas/sync.py` | Pydantic models for every phone → agent message |
 | **modules/** | |
 | `modules/files/` | `FileService`: list, read, write, create, rename, delete; size/binary/UTF-8 rules; CRLF preservation |
-| `modules/sync/` | `SyncService` (what each phone has) and `SyncSession` (open file, seq ordering, PC-change detection); `events.py` builds agent → phone messages |
+| `modules/sync/` | `SyncService` (texts phones build on), `merge.py` (three-way merge) and `SyncSession` (open file, seq ordering, PC-change detection); `events.py` builds agent → phone messages |
 | `modules/auth/` | Token file (load, create, rotate) and `AuthService.is_authorized` |
 | `modules/connections/` | Pairing URL for a `Transport`; registry of connected phones |
 | **infrastructure/** | |
@@ -62,6 +62,7 @@ closest entry here.
 | `features/editor/store.ts` | Text and sync state of the open file: seq / sentSeq / ackedSeq, debounced writes, held writes |
 | `features/editor/commands.ts` | Editing rules as CodeMirror commands: smart Enter, Tab/outdent, smart backspace, auto-close pairs, caret moves, quote fixing |
 | `features/editor/codemirror/setup.ts` | CodeMirror 6 extensions: languages by file type, token theme, highlighting, gutter, hardware keys |
+| `features/editor/codemirror/conflicts.ts` | Colours conflict markers and both sides |
 | `features/editor/codemirror/CodeEditor.tsx` | The editor component: one state per file, PC edits applied as a minimal diff outside the undo history |
 | `features/editor/screens/EditorScreen.tsx` | Path row, code area, status, suggestions, code keys |
 | `features/editor/suggest.ts` | Word completion from the file and the language's keywords, typo tolerant; likely next letters |

@@ -116,7 +116,6 @@ there's real code for it; empty placeholder files just go stale.
 | Reach the PC from anywhere (v0.5) | `infrastructure/transport/` (Tailscale) | `apps/web/src/features/pairing/` |
 | Several projects | `modules/repositories/`, `api/routers/repositories.py` | `apps/web/src/features/explorer/` (project picker) |
 | Editor settings | | `apps/web/src/features/settings/` |
-| Proper merge (v0.2) | `modules/sync/` (replace last-write-wins) | `apps/web/src/features/editor/store.ts` |
 
 Adding a feature on the agent: write the service in `modules/<name>/`, any new
 adapter in `infrastructure/`, a router in `api/routers/`, register it in
