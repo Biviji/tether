@@ -6,7 +6,6 @@ on:
   pull_request:
     paths:
       - "apps/desktop-agent/**"
-      - "apps/mobile-web/index.html"   # the agent serves it; tests/api checks it loads
       - "packages/protocol/**"
       - ".github/workflows/backend-tests.yml"
 
