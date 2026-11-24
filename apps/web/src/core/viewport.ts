@@ -17,3 +17,12 @@ export function fitToVisualViewport(): () => void {
     document.documentElement.style.removeProperty("--app-height");
   };
 }
+
+/**
+ * Tell CSS (data-ios-app on <html>) that this is iOS and the page was opened from the home
+ * screen. navigator.standalone exists only there, and is true even without a manifest.
+ */
+export function markHomeScreenApp(): void {
+  const ios = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  document.documentElement.toggleAttribute("data-ios-app", ios);
+}
