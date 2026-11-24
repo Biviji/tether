@@ -61,18 +61,38 @@ class WebSocketTest(TempProjectCase, unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(websockets.exceptions.InvalidStatus):
             await websockets.connect(f"ws://127.0.0.1:{self.server.port}/ws?t=wrong")
 
+    async def versioned(self) -> dict:
+        """The next event without its version label, which must be there."""
+        event = await self.recv()
+        self.assertTrue(event.pop("base"))
+        return event
+
     async def test_edit_round_trip(self) -> None:
         self.make_file("a.py", b"print(1)\r\n")
-        self.assertEqual(await self.request({"type": "open", "path": "a.py"}),
-                         {"type": "opened", "path": "a.py", "content": "print(1)\n"})
-        self.assertEqual(await self.request({"type": "write", "path": "a.py", "content": "print(2)\n", "seq": 1}),
-                         {"type": "ack", "path": "a.py", "seq": 1})
+        await self.send({"type": "open", "path": "a.py"})
+        self.assertEqual(await self.versioned(), {"type": "opened", "path": "a.py", "content": "print(1)\n"})
+        await self.send({"type": "write", "path": "a.py", "content": "print(2)\n", "seq": 1})
+        self.assertEqual(await self.versioned(), {"type": "ack", "path": "a.py", "seq": 1})
         self.assertEqual((self.root / "a.py").read_bytes(), b"print(2)\r\n")
 
         path = self.root / "a.py"
         path.write_bytes(b"from_pc\r\n")
         os.utime(path, (time.time() + 5,) * 2)
-        self.assertEqual(await self.recv(), {"type": "external", "path": "a.py", "content": "from_pc\n"})
+        self.assertEqual(await self.versioned(), {"type": "external", "path": "a.py", "content": "from_pc\n"})
+
+    async def test_edits_on_both_sides_are_merged(self) -> None:
+        self.make_file("a.py", b"one\ntwo\nthree\n")
+        opened = await self.request({"type": "open", "path": "a.py"})
+        # Same mtime, so the watcher stays quiet and the next event is the ack.
+        path, stat = self.root / "a.py", (self.root / "a.py").stat()
+        path.write_bytes(b"one\ntwo\nTHREE\n")
+        os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+        ack = await self.request({"type": "write", "path": "a.py", "content": "ONE\ntwo\nthree\n", "seq": 1,
+                                  "base": opened["base"], "saved": opened["base"], "client": "phone"})
+        while ack["type"] == "external":                # the watcher was quicker
+            ack = await self.recv()
+        self.assertEqual((ack["type"], ack["content"], ack["conflicts"]), ("ack", "ONE\ntwo\nTHREE\n", 0))
+        self.assertEqual(path.read_bytes(), b"ONE\ntwo\nTHREE\n")
 
     async def test_rename_keeps_message_order(self) -> None:
         """A write sent just before a rename lands under the old name, then the file moves."""
@@ -81,7 +101,7 @@ class WebSocketTest(TempProjectCase, unittest.IsolatedAsyncioTestCase):
         await self.send({"type": "write", "path": "a.py", "content": "v2", "seq": 5})
         await self.send({"type": "rename", "path": "a.py", "to": "src/main.py"})
 
-        self.assertEqual(await self.recv(), {"type": "ack", "path": "a.py", "seq": 5})
+        self.assertEqual(await self.versioned(), {"type": "ack", "path": "a.py", "seq": 5})
         self.assertEqual(await self.recv(), {"type": "renamed", "from": "a.py", "to": "src/main.py"})
         self.assertEqual((self.root / "src/main.py").read_text(), "v2")
         self.assertFalse((self.root / "a.py").exists())
@@ -96,7 +116,7 @@ class WebSocketTest(TempProjectCase, unittest.IsolatedAsyncioTestCase):
         await self.send({"type": "write", "path": "a.py", "content": "v2", "seq": 1})
         await self.send({"type": "delete", "path": "a.py"})
 
-        self.assertEqual(await self.recv(), {"type": "ack", "path": "a.py", "seq": 1})
+        self.assertEqual(await self.versioned(), {"type": "ack", "path": "a.py", "seq": 1})
         self.assertEqual(await self.recv(), {"type": "deleted", "path": "a.py"})
         self.assertFalse((self.root / "a.py").exists())
 

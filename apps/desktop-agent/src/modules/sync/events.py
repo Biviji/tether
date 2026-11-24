@@ -8,7 +8,7 @@ from typing import Any
 
 Event = dict[str, Any]
 
-PROTOCOL_VERSION = "0.2"     # "<major>.<minor>", see the Versions section of PROTOCOL.md
+PROTOCOL_VERSION = "0.3"     # "<major>.<minor>", see the Versions section of PROTOCOL.md
 
 
 def hello(agent: str, root: str) -> Event:
@@ -16,17 +16,21 @@ def hello(agent: str, root: str) -> Event:
     return {"type": "hello", "protocol": PROTOCOL_VERSION, "agent": agent, "root": root}
 
 
-def opened(path: str, content: str) -> Event:
-    return {"type": "opened", "path": path, "content": content}
+def opened(path: str, content: str, base: str) -> Event:
+    return {"type": "opened", "path": path, "content": content, "base": base}
 
 
-def ack(path: str, seq: int) -> Event:
-    return {"type": "ack", "path": path, "seq": seq}
+def ack(path: str, seq: int, base: str, *, content: str | None = None, conflicts: int = 0) -> Event:
+    """That write is on disk. `content` is set when it was merged with changes from the PC."""
+    event: Event = {"type": "ack", "path": path, "seq": seq, "base": base}
+    if content is not None:
+        event |= {"content": content, "conflicts": conflicts}
+    return event
 
 
-def external(path: str, content: str) -> Event:
+def external(path: str, content: str, base: str) -> Event:
     """The file changed on the PC, e.g. edited in PyCharm."""
-    return {"type": "external", "path": path, "content": content}
+    return {"type": "external", "path": path, "content": content, "base": base}
 
 
 def renamed(old: str, new: str) -> Event:

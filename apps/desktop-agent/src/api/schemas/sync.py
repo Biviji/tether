@@ -22,6 +22,9 @@ class WriteMessage(BaseModel):
     path: StrictStr
     content: StrictStr
     seq: StrictInt
+    base: StrictStr | None = None       # version the phone started from (protocol 0.3)
+    saved: StrictStr | None = None      # version the agent last confirmed
+    client: StrictStr | None = None     # one running phone app, across reconnects
 
 
 class RenameMessage(BaseModel):
