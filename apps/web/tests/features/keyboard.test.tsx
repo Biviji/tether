@@ -188,6 +188,55 @@ describe("Keyboard", () => {
     expect(props.onType).toHaveBeenCalledWith("q");
   });
 
+  describe("forgiving taps", () => {
+    // Lay the keys out on a grid: 40x44 keys, 6px apart, rows 50px apart.
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        if (!this.dataset.key) return new DOMRect(0, 0, 0, 0);
+        const row = this.parentElement!;
+        const col = [...row.children].indexOf(this);
+        const r = [...row.parentElement!.children].indexOf(row);
+        return new DOMRect(col * 46, r * 50, 40, 44);
+      });
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    const touch = (x: number, y: number, pointerId = 1) => {
+      const panel = screen.getByRole("group");
+      fireEvent.pointerDown(panel, { clientX: x, clientY: y, pointerId });
+      return () => fireEvent.pointerUp(panel, { pointerId });
+    };
+
+    it("sends a touch in the gap between keys to the nearest key", () => {
+      const props = setup();
+      fireEvent.click(key("Letters"));               // no touch position needed
+      touch(42, 22)();                                  // between q and w, nearer q
+      touch(46 + 45, 22)();                             // between w and e, nearer e
+      expect(props.onType.mock.calls).toEqual([["q"], ["e"]]);
+    });
+
+    it("makes a likely next letter easier to hit", () => {
+      const props = { onType: vi.fn(), onAction: vi.fn(), onMoveCaret: vi.fn(), likelyNext: () => new Map([["q", 1]]) };
+      render(<Keyboard {...props} />);
+      fireEvent.click(key("Letters"));               // no touch position needed
+      touch(46 + 1, 22)();                              // the very edge of w, next to q
+      touch(46 + 20, 22)();                             // the middle of w stays w
+      expect(props.onType.mock.calls).toEqual([["q"], ["w"]]);
+    });
+
+    it("lets two thumbs overlap: lifting the first doesn't end the second", () => {
+      const props = setup();
+      const equals = { x: 3 * 46 + 20, y: 50 + 22 };   // second row of the code keys: " ' : = .
+      const dot = { x: 4 * 46 + 20, y: 50 + 22 };
+      const liftFirst = touch(equals.x, equals.y, 1);
+      const liftSecond = touch(dot.x, dot.y, 2);       // second thumb, first still down
+      liftFirst();                                     // first thumb lifts late
+      act(() => vi.advanceTimersByTime(LONG_PRESS_MS)); // the second becomes a long press
+      liftSecond();
+      expect(props.onType.mock.calls).toEqual([["="], ["-"]]);
+    });
+  });
+
   it("has digits on a long press of the top letter row", () => {
     const props = setup();
     tap("Letters");
