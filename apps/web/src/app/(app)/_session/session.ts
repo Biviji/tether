@@ -9,6 +9,7 @@ import { fetchFiles, type FileListing } from "@/features/explorer/api";
 import type { FileAction } from "@/features/explorer/components/FileMenu";
 import { createExplorerStore } from "@/features/explorer/store";
 import { createSyncStore } from "@/features/editor/store";
+import { createTabsStore } from "@/features/editor/tabs";
 import { askForPath, askToConfirm, cancelDialogs } from "../_shell/dialogs";
 import { showView } from "../_shell/navigation";
 
@@ -18,6 +19,7 @@ import { showView } from "../_shell/navigation";
  * Ported from mobile-web/src/app/main.js; features never import each other, this does.
  *
  *   socket ──messages──▶ session ──▶ editor sync store   (text + write ordering)
+ *                           │──────▶ tabs store           (open files)
  *                           │──────▶ explorer store       (file list)
  *                           └──────▶ connection store     (status pill, screens)
  */
@@ -28,6 +30,7 @@ export interface SessionDeps {
   /** For tests: a fake socket and file listing. */
   createSocket?: (options: SocketOptions) => Socket;
   fetchListing?: () => Promise<FileListing>;
+  tabs?: ReturnType<typeof createTabsStore>;
   url?: string;
 }
 
@@ -35,6 +38,7 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
   const api = createApiClient(() => token);
   const connection = createConnectionStore();
   const explorer = createExplorerStore(deps.fetchListing ?? (() => fetchFiles(api)));
+  const tabs = deps.tabs ?? createTabsStore();
   let socket: Socket | null = null;
   const sync = createSyncStore({
     send: (message) => socket?.send(message) ?? false,
@@ -72,6 +76,8 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
 
   async function loadFiles() {
     await explorer.load();
+    const { status, files } = explorer.store.get();
+    if (status === "ready") tabs.keepOnly(files);
     if (explorer.store.get().unauthorized) {
       // The agent refused the token: the link was rotated. Only a new link helps.
       connection.unauthorized();
@@ -157,20 +163,41 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
   }
 
   // ------------------------------------------------------------------ actions
+  /** False (with a message) when leaving the open file would lose edits. */
+  function canLeave(): boolean {
+    if (!sync.hasUnsavedEdits() || socket?.ready) return true;
+    toast("Your last edits aren't on your PC yet. Reconnect before opening another file.", { tone: "danger" });
+    return false;
+  }
+
   function openFile(path: string, create = false) {
-    if (path !== sync.currentPath()) {
-      if (sync.hasUnsavedEdits() && !socket?.ready) {
-        toast("Your last edits aren't on your PC yet. Reconnect before opening another file.", { tone: "danger" });
+    const current = sync.currentPath();
+    if (path !== current) {
+      if (!canLeave()) {
         showView("edit");
         return;
       }
       sync.flushNow();
+      if (current) tabs.remember(current, sync.store.get().text);
+      tabs.open(path, current);
       sync.startSession(path);
       lastDir = dirName(path);
       socket?.send({ type: "open", path, create });
     }
     explorer.reveal(path);
     showView("edit");
+  }
+
+  function closeTab(path: string) {
+    if (path !== sync.currentPath()) {
+      tabs.close(path);
+      return;
+    }
+    if (!canLeave()) return;
+    sync.flushNow();
+    const next = tabs.close(path);
+    if (next) openFile(next);
+    else sync.endSession();
   }
 
   async function createFile(inFolder?: string) {
@@ -223,6 +250,7 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     const wasOpen = from === sync.currentPath();
     pendingRename = null;
     explorer.replaceFile(from, to);
+    tabs.rename(from, to);
     sync.releaseWrites(wasOpen ? to : null);
     if (wasOpen) lastDir = dirName(to);
     toast(`Renamed to ${baseName(to)}`);
@@ -255,9 +283,11 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     const wasOpen = path === sync.currentPath();
     pendingDelete = null;
     explorer.removeFile(path);
+    const next = tabs.close(path);
     if (wasOpen) {
       sync.endSession();                              // first, so releasing writes sends nothing
-      showView("files");
+      if (next) openFile(next);
+      else showView("files");
     }
     sync.releaseWrites();
     toast(`Deleted ${baseName(path)}`);
@@ -301,12 +331,14 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     connection,
     explorer,
     sync,
+    tabs,
     start,
     stop() {
       cancelDialogs();
       stop();
     },
     openFile,
+    closeTab,
     createFile,
     renameFile,
     deleteFile,

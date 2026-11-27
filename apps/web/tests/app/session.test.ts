@@ -6,6 +6,7 @@ import { ApiError } from "@/core/api/client";
 import type { AgentEvent, PhoneMessage } from "@/core/socket/protocol";
 import type { Socket, SocketHandlers, SocketOptions } from "@/core/socket/socket";
 import { WRITE_DELAY_MS } from "@/features/editor/store";
+import { createTabsStore } from "@/features/editor/tabs";
 
 vi.mock("@/app/(app)/_shell/dialogs", () => ({
   askForPath: vi.fn(),
@@ -49,6 +50,7 @@ async function connected(files = ["a.py", "leetcode/1.py"]) {
     url: "ws://test",
     fetchListing: listing,
     createSocket: (options: SocketOptions) => (socket = new FakeSocket(options.handlers)),
+    tabs: createTabsStore(null),
   });
   session.start();
   await vi.waitFor(() => expect(session.explorer.store.get().status).toBe("ready"));
@@ -222,6 +224,58 @@ describe("session", () => {
     expect(session.explorer.hasFile("a.py")).toBe(false);
     expect(session.sync.currentPath()).toBeNull();
     expect(navigation.get().view).toBe("files");
+  });
+
+  it("keeps a tab per opened file and closes them in place", async () => {
+    const { session, socket } = await connected(["a.py", "b.py", "c.py"]);
+    const tabs = () => session.tabs.store.get().paths;
+    session.openFile("a.py");
+    session.openFile("c.py");
+    session.openFile("a.py");
+    session.openFile("b.py");                                     // after the current one
+    expect(tabs()).toEqual(["a.py", "b.py", "c.py"]);
+
+    session.closeTab("a.py");                                      // not the open one: nothing else changes
+    expect(session.sync.currentPath()).toBe("b.py");
+    session.closeTab("b.py");                                      // the open one: its neighbour opens
+    expect(session.sync.currentPath()).toBe("c.py");
+    expect(socket.sent.at(-1)).toEqual({ type: "open", path: "c.py", create: false });
+    session.closeTab("c.py");
+    expect(session.sync.currentPath()).toBeNull();
+    expect(tabs()).toEqual([]);
+  });
+
+  it("won't close the open tab while its edits can't reach the PC", async () => {
+    const { session, socket } = await connected(["a.py", "b.py"]);
+    session.openFile("a.py");
+    session.openFile("b.py");
+    socket.receive({ type: "opened", path: "b.py", content: "", base: "v1" });
+    session.sync.edit("unsent");
+    socket.drop();
+    session.closeTab("b.py");
+    expect(session.tabs.store.get().paths).toEqual(["a.py", "b.py"]);
+    expect(session.sync.currentPath()).toBe("b.py");
+  });
+
+  it("follows renames and deletes, and forgets files the PC no longer has", async () => {
+    const { session, socket } = await connected(["a.py", "b.py"]);
+    session.openFile("a.py");
+    session.openFile("b.py");
+    socket.receive({ type: "renamed", from: "a.py", to: "z.py" });
+    expect(session.tabs.store.get().paths).toEqual(["z.py", "b.py"]);
+
+    vi.mocked(askToConfirm).mockResolvedValue(true);
+    await session.deleteFile("b.py");
+    socket.receive({ type: "deleted", path: "b.py" });
+    expect(session.tabs.store.get().paths).toEqual(["z.py"]);
+    expect(session.sync.currentPath()).toBe("z.py");               // the next tab opens
+
+    const storage = new Map<string, string>([["tether.tabs", JSON.stringify(["gone.py", "x.py"])]]);
+    const kept = createTabsStore({ getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => void storage.set(k, v) });
+    const restarted = createSession("tok", { tabs: kept, fetchListing: async () => ({ root: "p", files: ["x.py"] }), createSocket: (o) => new FakeSocket(o.handlers) });
+    restarted.start();
+    await vi.waitFor(() => expect(kept.store.get().paths).toEqual(["x.py"]));
+    expect(storage.get("tether.tabs")).toBe(JSON.stringify(["x.py"]));
   });
 
   it("does nothing when the delete is cancelled", async () => {

@@ -51,6 +51,7 @@
   --color-accent-a18: rgb(255 122 46 / 18%);
   --color-accent-a22: rgb(255 122 46 / 22%);
   --color-accent-a28: rgb(255 122 46 / 28%);
+  --color-accent-a45: rgb(255 122 46 / 45%);
 
   /* ---- Status ---- */
   --color-ok: #5ee39a;
@@ -157,9 +158,12 @@
   --font-size-input: 15.5px;
   --font-size-key: 16px;
   --font-size-alt: 9px;             /* long-press character in a key corner */
+  --font-size-sheet-title: 17px;
   --font-size-heading: 20px;
+  --font-size-preview: 10px;          /* file previews on Tabs */
   --font-size-title: 24px;
   --line-height-code: 20px;
+  --line-height-preview: 15px;
   --line-height-body: 1.6;
   --line-height-snug: 1.45;
   --line-height-relaxed: 1.5;
@@ -199,6 +203,8 @@
   /* ---- Sizes ---- */
   --size-header: 52px;
   --size-bar: 40px;
+  --size-tab-underline: 3px;
+  --size-tab-preview: 90px;
   --size-pill: 32px;
   --size-button: 40px;
   --size-button-lg: 46px;
@@ -219,6 +225,7 @@
   --size-toggle-h: 26px;
   --size-toggle-knob: 20px;
   --size-dot: 6px;
+  --size-dot-unsaved: 7px;          /* not-yet-saved mark on a tab */
   --size-row: 32px;
   --size-toolbar: 56px;
   --size-menu-row: 50px;

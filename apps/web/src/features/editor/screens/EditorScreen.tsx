@@ -16,22 +16,29 @@ import {
   typeChar, type Command,
 } from "../commands";
 import { CodeEditor } from "../codemirror/CodeEditor";
+import { TabStrip } from "../components/TabStrip";
 import { EditorToolbar, type ToolbarAction } from "../keyboard/EditorToolbar";
 import { Keyboard, type KeyboardProps } from "../keyboard/Keyboard";
 import { SuggestionBar } from "../keyboard/SuggestionBar";
 import { completion, nextLetters, suggest, vocabulary, wordAt, type Vocabulary } from "../suggest";
 import type { SyncStore } from "../store";
+import type { TabsStore } from "../tabs";
+import { TabsScreen } from "./TabsScreen";
 import styles from "./EditorScreen.module.css";
 
 const HINT_MS = 1600;
 
 export interface EditorScreenProps {
   sync: SyncStore;
+  tabs: TabsStore;
   online: boolean;
   project: string | null;
   onRename: (path: string) => void;
   onDelete: (path: string) => void;
   onBrowse: () => void;
+  /** Show another open file. */
+  onSwitch: (path: string) => void;
+  onCloseTab: (path: string) => void;
 }
 
 /**
@@ -39,8 +46,10 @@ export interface EditorScreenProps {
  * keyboard (inputmode="none"): everything is typed on Tether's keyboard below it, which
  * knows about code. A hardware keyboard still works.
  */
-export function EditorScreen({ sync, online, project, onRename, onDelete, onBrowse }: EditorScreenProps) {
+export function EditorScreen({ sync, tabs, online, project, onRename, onDelete, onBrowse, onSwitch, onCloseTab }: EditorScreenProps) {
   const { path, text, version, unsaved, loaded } = useStore(sync.store);
+  const { paths: open, previews } = useStore(tabs.store);
+  const [showAll, setShowAll] = useState(false);
   const view = useRef<EditorView | null>(null);
   const [caret, setCaret] = useState({ line: 1, column: 1 });
   const [hint, setHint] = useState<{ id: number; tag: string; text: string } | null>(null);
@@ -54,7 +63,28 @@ export function EditorScreen({ sync, online, project, onRename, onDelete, onBrow
     return () => clearTimeout(timer);
   }, [hint]);
 
+  const overview = (dismiss?: () => void) => (
+    <TabsScreen
+      paths={open}
+      previews={previews}
+      current={path}
+      currentText={text}
+      unsaved={unsaved}
+      onSelect={(next) => {
+        setShowAll(false);
+        if (next !== path) onSwitch(next);
+      }}
+      onClose={onCloseTab}
+      onNew={() => {
+        setShowAll(false);
+        onBrowse();
+      }}
+      onDismiss={dismiss}
+    />
+  );
+
   if (!path) {
+    if (open.length) return overview();
     return (
       <EmptyState title="Nothing open" actions={<button className={styles.link} onClick={onBrowse}>Browse files</button>}>
         Open a file from Files to start editing.
@@ -154,6 +184,9 @@ export function EditorScreen({ sync, online, project, onRename, onDelete, onBrow
         </IconButton>
       </div>
 
+      <TabStrip paths={open.includes(path) ? open : [...open, path]} current={path} unsaved={unsaved}
+        onSelect={onSwitch} onShowAll={() => setShowAll(true)} />
+
       <div className={styles.codeWrap}>
         <CodeEditor
           className={styles.code}
@@ -180,6 +213,9 @@ export function EditorScreen({ sync, online, project, onRename, onDelete, onBrow
       <EditorToolbar onAction={onToolbar} />
       <SuggestionBar words={suggestions} onPick={onPick} />
       <Keyboard onType={onType} onAction={onAction} onMoveCaret={onMoveCaret} likelyNext={likelyNext} />
+
+      {/* Over the editor rather than instead of it, so its undo history survives a look at the tabs. */}
+      {showAll && <div className={styles.overlay}>{overview(() => setShowAll(false))}</div>}
     </section>
   );
 }

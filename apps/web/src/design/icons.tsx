@@ -143,6 +143,12 @@ export const SearchIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const CloseIcon = (p: IconProps) => (
+  <Icon strokeWidth={2} {...p}>
+    <path d="M5 5l10 10M15 5L5 15" />
+  </Icon>
+);
+
 export const ChevronLeftIcon = (p: IconProps) => (
   <Icon strokeWidth={2} {...p}>
     <path d="M12 4.5L6.5 10l5.5 5.5" />

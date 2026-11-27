@@ -1,10 +1,19 @@
 /* Board: Main (path row, code area, status); the keyboard lives in ../keyboard. */
 
 .screen {
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  background: var(--color-bg);
 }
 
 .pathRow {
