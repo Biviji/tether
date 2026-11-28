@@ -9,6 +9,7 @@ import { OfflineBanner } from "@/features/connection/components/OfflineBanner";
 import { StatusPill } from "@/features/connection/components/StatusPill";
 import { ConnectingScreen } from "@/features/connection/screens/ConnectingScreen";
 import { NoComputerScreen } from "@/features/connection/screens/NoComputerScreen";
+import { SplashScreen } from "@/features/connection/screens/SplashScreen";
 import { EditorScreen } from "@/features/editor/screens/EditorScreen";
 import { DrawerScreen } from "@/features/explorer/screens/DrawerScreen";
 import { FilesScreen } from "@/features/explorer/screens/FilesScreen";
@@ -40,7 +41,8 @@ export default function AppPage() {
     };
   }, []);
 
-  if (!session) return <AppShell />;
+  // Before the app has started; also what the static export ships, so it shows at once.
+  if (!session) return <SplashScreen />;
   return <ConnectedApp session={session} />;
 }
 
