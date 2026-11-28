@@ -8,7 +8,7 @@ import { toast } from "@/components/Toast";
 import { Toggle } from "@/components/Toggle";
 import { useStore } from "@/core/store/createStore";
 import { ArrowUpIcon, WarningIcon } from "@/design/icons";
-import { plural, pushedMessage } from "../feedback";
+import { plural } from "../feedback";
 import type { GitError, GitStore } from "../store";
 import styles from "./ConfirmPushSheet.module.css";
 
@@ -27,10 +27,8 @@ export function ConfirmPushSheet({ git }: { git: GitStore }) {
   const confirm = () => {
     const remember = dontAsk;
     setDontAsk(false);
-    git.confirmPush(remember).then(
-      (result) => toast(pushedMessage(result), { tone: "ok" }),
-      (e: GitError) => toast(e.message, { tone: "danger" }),
-    );
+    // Success shows the Pushed card (it reads the store); only failures need saying here.
+    git.confirmPush(remember).catch((e: GitError) => toast(e.message, { tone: "danger" }));
   };
   const cancel = () => {
     setDontAsk(false);

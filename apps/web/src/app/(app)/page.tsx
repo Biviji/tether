@@ -10,11 +10,14 @@ import { StatusPill } from "@/features/connection/components/StatusPill";
 import { ConnectingScreen } from "@/features/connection/screens/ConnectingScreen";
 import { NoComputerScreen } from "@/features/connection/screens/NoComputerScreen";
 import { SplashScreen } from "@/features/connection/screens/SplashScreen";
+import { findConflicts } from "@/features/editor/conflicts";
+import { ConflictScreen } from "@/features/editor/screens/ConflictScreen";
 import { EditorScreen } from "@/features/editor/screens/EditorScreen";
 import { DrawerScreen } from "@/features/explorer/screens/DrawerScreen";
 import { FilesScreen } from "@/features/explorer/screens/FilesScreen";
 import { BranchesSheet } from "@/features/git/components/BranchesSheet";
 import { ConfirmPushSheet } from "@/features/git/components/ConfirmPushSheet";
+import { PushedCard } from "@/features/git/components/PushedCard";
 import { CommitScreen } from "@/features/git/screens/CommitScreen";
 import { DiffScreen } from "@/features/git/screens/DiffScreen";
 import { HistoryScreen } from "@/features/git/screens/HistoryScreen";
@@ -59,6 +62,10 @@ function ConnectedApp({ session }: { session: Session }) {
   const filesStatus = useStore(session.explorer.store, (s) => s.status);
   const filesError = useStore(session.explorer.store, (s) => s.error);
   const current = useStore(session.sync.store, (s) => s.path);
+  const text = useStore(session.sync.store, (s) => s.text);
+  const conflictPath = useStore(session.conflict, (s) => s.path);
+  // Only while the open file still has markers: fixed on the PC meanwhile, the editor is back.
+  const showConflict = conflictPath !== null && conflictPath === current && findConflicts(text).length > 0;
   const root = useStore(session.explorer.store, (s) => s.root) ?? connection.root;
   const [drawer, setDrawer] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -125,18 +132,28 @@ function ConnectedApp({ session }: { session: Session }) {
           ),
           edit: (
             <>
-              <EditorScreen
-                sync={session.sync}
-                tabs={session.tabs}
-                online={status === "online"}
-                project={root}
-                onRename={session.renameFile}
-                onDelete={session.deleteFile}
-                onBrowse={() => showView("files")}
-                onSwitch={(path) => session.openFile(path)}
-                onCloseTab={session.closeTab}
-                onShowInTree={() => setDrawer(true)}
-              />
+              {showConflict && current ? (
+                <ConflictScreen
+                  path={current}
+                  text={text}
+                  online={status === "online"}
+                  onKeep={session.resolveConflict}
+                  onCompare={session.closeConflict}
+                />
+              ) : (
+                <EditorScreen
+                  sync={session.sync}
+                  tabs={session.tabs}
+                  online={status === "online"}
+                  project={root}
+                  onRename={session.renameFile}
+                  onDelete={session.deleteFile}
+                  onBrowse={() => showView("files")}
+                  onSwitch={(path) => session.openFile(path)}
+                  onCloseTab={session.closeTab}
+                  onShowInTree={() => setDrawer(true)}
+                />
+              )}
               <DrawerScreen
                 explorer={session.explorer}
                 open={drawer}
@@ -166,6 +183,7 @@ function ConnectedApp({ session }: { session: Session }) {
                 <BranchesSheet git={session.git} open online={status === "online"} onClose={closeGitPanel} />
               )}
               <ConfirmPushSheet git={session.git} />
+              <PushedCard git={session.git} />
             </>
           ),
         }}

@@ -6,6 +6,7 @@ import type { Branch, Commit, Diff, GitApi, GitStatus } from "@/features/git/api
 import { markOf, splitRows, stageState } from "@/features/git/changes";
 import { BranchesSheet, branchNote } from "@/features/git/components/BranchesSheet";
 import { ConfirmPushSheet } from "@/features/git/components/ConfirmPushSheet";
+import { PushedCard, hostName } from "@/features/git/components/PushedCard";
 import { CommitScreen } from "@/features/git/screens/CommitScreen";
 import { DiffScreen } from "@/features/git/screens/DiffScreen";
 import { HistoryScreen } from "@/features/git/screens/HistoryScreen";
@@ -389,5 +390,41 @@ describe("History screen", () => {
     unmount();
     render(<HistoryScreen git={createGitStore(fakeApi({ log: vi.fn().mockRejectedValue(new Error("x")) }))} onClose={vi.fn()} />);
     expect(await screen.findByText("Couldn't load the history.")).toBeInTheDocument();
+  });
+});
+
+describe("Pushed card", () => {
+  const head = { hash: "a".repeat(40), short: "a41c9e2", subject: "Add websocket relay endpoint", author: "Me", mine: true, date: "", pushed: true };
+
+  it("shows what was pushed and where, then closes", async () => {
+    const api = fakeApi({ push: vi.fn(async () => ({ remote: "origin", target: "origin/main", commits: 3, head, url: "https://github.com/me/tether/commit/aaa" })) });
+    const git = createGitStore(api, null);
+    await git.refresh();
+    render(<PushedCard git={git} />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await git.push();
+    const card = await screen.findByRole("dialog", { name: "Pushed to origin" });
+    expect(card).toHaveTextContent("3 commits are now on origin/main.");
+    expect(card).toHaveTextContent("Add websocket relay endpoint");
+    expect(card).toHaveTextContent("a41c9e2");
+    expect(within(card).getByRole("link", { name: "View on GitHub" })).toHaveAttribute("href", "https://github.com/me/tether/commit/aaa");
+    await userEvent.click(within(card).getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(git.store.get().pushed).toBeNull();
+  });
+
+  it("has no link without a web page for the remote", async () => {
+    const git = createGitStore(fakeApi(), null);
+    await git.refresh();
+    render(<PushedCard git={git} />);
+    await git.push();
+    const card = await screen.findByRole("dialog", { name: "Pushed to origin" });
+    expect(card).toHaveTextContent("1 commit is now on origin/main.");
+    expect(within(card).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("names the host", () => {
+    expect(hostName("https://gitlab.com/a/b/-/commit/1")).toBe("GitLab");
+    expect(hostName("not a url")).toBe("the web");
   });
 });

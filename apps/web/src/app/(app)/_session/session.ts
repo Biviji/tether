@@ -1,5 +1,6 @@
 import { toast } from "@/components/Toast";
 import { createApiClient } from "@/core/api/client";
+import { createStore } from "@/core/store/createStore";
 import { baseName, dirName, nameStemRange } from "@/core/paths";
 import { clearToken } from "@/core/session/token";
 import type { AgentEvent } from "@/core/socket/protocol";
@@ -8,6 +9,7 @@ import { createConnectionStore } from "@/features/connection/store";
 import { fetchFiles, type FileListing } from "@/features/explorer/api";
 import type { FileAction } from "@/features/explorer/components/FileMenu";
 import { createExplorerStore } from "@/features/explorer/store";
+import { resolveConflicts } from "@/features/editor/conflicts";
 import { createSyncStore } from "@/features/editor/store";
 import { createGitApi, type GitApi } from "@/features/git/api";
 import { createGitStore } from "@/features/git/store";
@@ -62,6 +64,9 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     send: (message) => socket?.send(message) ?? false,
     isReady: () => socket?.ready ?? false,
   });
+
+  /** The open file came back from a merge with conflict markers: the Conflict screen shows. */
+  const conflict = createStore<{ path: string | null }>({ path: null });
 
   let pendingRename: { from: string; to: string } | null = null;   // until "renamed" or "error"
   let pendingDelete: string | null = null;                         // until "deleted" or "error"
@@ -144,7 +149,7 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
         break;
       case "ack":
         if (sync.handleAck(msg)) {
-          if (msg.conflicts) toast("You and your PC changed the same lines. Both are marked in the file.", { tone: "danger" });
+          if (msg.conflicts) conflict.set({ path: msg.path });
           else toast("Merged with changes from your PC", { tag: "PC", tone: "ok" });
         }
         break;
@@ -368,6 +373,14 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     if (explorer.store.get().status === "error") loadFiles();
   }
 
+  /** Keep mine / Keep PC's on the Conflict screen: every marked place becomes that side, saved like typing. */
+  function resolveConflict(keep: "phone" | "pc") {
+    const { path, text } = sync.store.get();
+    if (path && path === conflict.get().path) sync.rewrite(resolveConflicts(text, keep));
+    conflict.set({ path: null });
+    toast(keep === "phone" ? "Kept your version" : "Kept the PC's version", { tone: "ok" });
+  }
+
   /** Don't lose the last keystrokes when the phone switches apps or locks. */
   function onHidden() {
     sync.flushNow();
@@ -379,6 +392,10 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     sync,
     tabs,
     git,
+    conflict,
+    resolveConflict,
+    /** Compare line by line: back to the editor, where the markers are coloured. */
+    closeConflict: () => conflict.set({ path: null }),
     start,
     stop() {
       cancelDialogs();

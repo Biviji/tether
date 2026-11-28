@@ -10,7 +10,7 @@ import { useStore } from "@/core/store/createStore";
 import { ChevronLeftIcon } from "@/design/icons";
 import { markOf } from "../changes";
 import { StageBox } from "../components/StageBox";
-import { committed, plural, pushedMessage } from "../feedback";
+import { committed, plural } from "../feedback";
 import { stagedFiles, type GitError, type GitStore } from "../store";
 import styles from "./CommitScreen.module.css";
 
@@ -53,8 +53,7 @@ export function CommitScreen({ git, online, onClose }: CommitScreenProps) {
         toast(committed(done), { tone: "ok" });
         return;
       }
-      const pushed = await git.requestPush();         // null: the Confirm sheet is asking
-      if (pushed) toast(pushedMessage(pushed), { tone: "ok" });
+      await git.requestPush();                         // asks first, or pushes; the Pushed card says how it went
     } catch (e) {
       showError(e as GitError);
     }

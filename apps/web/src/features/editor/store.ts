@@ -81,6 +81,19 @@ export function createSyncStore({ send, isReady, delayMs = WRITE_DELAY_MS }: Syn
     store.set({ text, version: store.get().version + 1, loaded: true });
   }
 
+  /** The user changed the text. */
+  function edit(text: string) {
+    if (!store.get().path) return;
+    seq = ++counter;
+    store.set({ text });
+    refresh();
+    cancelTimer();
+    timer = setTimeout(() => {
+      timer = null;
+      flushWrite(false);
+    }, delayMs);
+  }
+
   function flushNow() {
     cancelTimer();
     flushWrite(false);
@@ -106,17 +119,15 @@ export function createSyncStore({ send, isReady, delayMs = WRITE_DELAY_MS }: Syn
       store.set({ path: null, text: "", version: store.get().version + 1, unsaved: false, loaded: false });
     },
 
-    /** The user changed the text. */
-    edit(text: string) {
-      if (!store.get().path) return;
-      seq = ++counter;
-      store.set({ text });
-      refresh();
-      cancelTimer();
-      timer = setTimeout(() => {
-        timer = null;
-        flushWrite(false);
-      }, delayMs);
+    edit,
+
+    /**
+     * The phone's own change made for the user, e.g. resolving conflicts: saved like typing,
+     * and the editor redraws because it didn't come from a keystroke there.
+     */
+    rewrite(text: string) {
+      edit(text);
+      store.set({ version: store.get().version + 1 });
     },
 
     /** Text from the PC (opened, external). Newer local edits win, so callers check first. */

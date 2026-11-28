@@ -133,6 +133,38 @@ describe("session", () => {
     const { seq } = writes(socket)[0] as { seq: number };
     socket.receive({ type: "ack", path: "a.py", seq, base: "M1", content: "mine and pc", conflicts: 1 });
     expect(session.sync.store.get()).toMatchObject({ text: "mine and pc", unsaved: false });
+    expect(session.conflict.get().path).toBe("a.py");                 // the Conflict screen shows
+  });
+
+  it("resolves a conflict to one side and saves it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { session, socket } = await connected();
+    session.openFile("a.py");
+    socket.receive({ type: "opened", path: "a.py", content: "v1", base: "B1" });
+    session.sync.edit("mine");
+    session.sync.flushNow();
+    const { seq } = writes(socket)[0] as { seq: number };
+    const merged = "top\n<<<<<<< phone\nmine\n=======\npc\n>>>>>>> PC\n";
+    socket.receive({ type: "ack", path: "a.py", seq, base: "M1", content: merged, conflicts: 1 });
+    session.resolveConflict("pc");
+    expect(session.conflict.get().path).toBeNull();
+    expect(session.sync.store.get().text).toBe("top\npc\n");
+    vi.advanceTimersByTime(WRITE_DELAY_MS);
+    expect(writes(socket).at(-1)).toMatchObject({ content: "top\npc\n", base: "M1" });
+    vi.useRealTimers();
+  });
+
+  it("goes back to the editor to compare line by line", async () => {
+    const { session, socket } = await connected();
+    session.openFile("a.py");
+    socket.receive({ type: "opened", path: "a.py", content: "v1", base: "B1" });
+    session.sync.edit("mine");
+    session.sync.flushNow();
+    const { seq } = writes(socket)[0] as { seq: number };
+    socket.receive({ type: "ack", path: "a.py", seq, base: "M1", content: "<<<<<<< phone\na\n=======\nb\n>>>>>>> PC", conflicts: 1 });
+    session.closeConflict();
+    expect(session.conflict.get().path).toBeNull();
+    expect(session.sync.store.get().text).toContain("<<<<<<< phone");     // nothing was changed
   });
 
   it("doesn't leave a file whose edits the PC hasn't got while offline", async () => {

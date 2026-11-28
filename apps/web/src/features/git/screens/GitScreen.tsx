@@ -11,7 +11,7 @@ import { ChevronDownIcon, ChevronRightIcon } from "@/design/icons";
 import type { GitStatus } from "../api";
 import { markOf, stageState } from "../changes";
 import { StageBox } from "../components/StageBox";
-import { plural, pulledMessage, pushedMessage } from "../feedback";
+import { plural, pulledMessage } from "../feedback";
 import { stagedFiles, type GitError, type GitStore } from "../store";
 import styles from "./GitScreen.module.css";
 
@@ -67,8 +67,8 @@ export function GitScreen({ git, online, onOpenDiff, onCommit, onBranches, onHis
   // With an upstream, git knows exactly what would go: nothing ahead means nothing to push.
   const nothingToPush = !!status.upstream && status.ahead === 0;
 
-  // Null: the Confirm sheet is asking first, and reports the push itself.
-  const push = () => git.requestPush().then((r) => r && toast(pushedMessage(r), { tone: "ok" }), showError);
+  // The Confirm sheet may ask first; a push that went through shows the Pushed card.
+  const push = () => git.requestPush().catch(showError);
   const pull = () => git.pull().then((r) => toast(pulledMessage(r), { tone: "ok" }), showError);
 
   return (
