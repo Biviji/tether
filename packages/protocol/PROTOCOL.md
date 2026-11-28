@@ -1,4 +1,4 @@
-# Phone ↔ agent protocol (v0.4)
+# Phone ↔ agent protocol (v0.5)
 
 The contract between `apps/web` (the phone app) and `apps/desktop-agent`. Both sides must follow it, and
 changing it means updating both. It's written down three ways:
@@ -30,6 +30,8 @@ project it is connected to, and know that a reconnect has completed.
 | `rename` | `path`, `to` | Rename or move a file. `to` may change the folder; missing folders are created. Fails if `to` already exists. |
 | `delete` | `path` | Delete a file (not a folder). If it was the open file, the agent stops watching it. |
 | `ping` | | Keep-alive. |
+| `run.start` | `id`, `kind`, `path?`, `command?`, `cwd?` | Run a file, the tests or a command on the PC, see "Running code". |
+| `run.stop` | `id` | Stop that run. |
 
 ### Agent → phone
 | type | fields | meaning |
@@ -42,6 +44,10 @@ project it is connected to, and know that a reconnect has completed.
 | `deleted` | `path` | The file is gone. |
 | `error` | `code`, `message`, `op?` | Something failed. `message` is for people; `code` is for code; `op` is the `type` of the request that failed. |
 | `pong` | | Reply to `ping`. |
+| `run.approval` | `id`, `command`, `cwd` | The run waits for someone at the PC to allow it. |
+| `run.start` | `id`, `command`, `cwd`, `started` | The run has started. |
+| `run.output` | `id`, `data`, `at` | Output, in order. `at` is how many characters came before `data`. |
+| `run.exit` | `id`, `reason`, `code`, `duration`, `message?`, `error?` | The run is over, or never started. |
 
 Error codes: `invalid` (bad path or message), `not_found`, `conflict` (e.g. the name is taken),
 `unsupported` (binary, non-UTF-8 or too large), `error` (anything else, e.g. a locked file).
@@ -58,6 +64,7 @@ An agent that sends no `hello` speaks v0.1.
 | 0.2 | `hello` is sent first on every connection. |
 | 0.3 | `base`, `saved`, `client`, and merged `ack`s: edits on both sides are merged. |
 | 0.4 | Git over HTTP (`/api/git/*`, see "Git"). The WebSocket is unchanged. |
+| 0.5 | Running code: `run.*` messages and `/api/run/*` history. |
 
 ### Rules
 - Full-content writes, debounced on the phone (150 ms). Simple and safe for source files under 1 MB.
@@ -103,6 +110,57 @@ The agent reads, merges and writes without locking the file, so a program on the
 that same instant can still overwrite the result. An editor with unsaved text of its own decides
 for itself what to do when the file changes on disk.
 
+### Running code
+The phone can run things on the PC and watch the output live. Runs belong to the agent, not to a
+connection: a run keeps going when the phone disconnects, and every `run.*` message from the agent
+goes to every connected phone. One run at a time.
+
+`run.start` picks what to run with `kind`:
+
+| `kind` | runs |
+|---|---|
+| `file` | `path` with its interpreter: `python` for `.py`, `node` for `.js`, `.mjs` and `.cjs` |
+| `tests` | the project's tests: `python -m pytest -q` (or `npm test` when `package.json` has a test script and there is no Python test setup), limited to `path` when given |
+| `command` | `command`, a command line typed on the phone |
+
+`id` is chosen by the phone: 1 to 64 letters, digits, `-` or `_`, new for each run. `cwd` is the
+folder to run in, project-relative (default: the project root); it can't be inside `.git` or outside
+the project. When the project has a `.venv` or `venv`, it is used as if activated. A command line is
+split on spaces, with `"…"` or `'…'` around an argument that has spaces in it. There is no shell:
+`|`, `>`, `&&` and `*` are passed to the program as they are.
+
+Each run is checked against the rules for its folder before it starts:
+
+- **Allowed** runs start at once. Built in: `python <file>.py`, `node <file>.js` (a file inside the
+  project), `python -m pytest`, `pytest`, `python -m unittest`, `npm test`, `npm start` and `npm run <script>`,
+  each with any further arguments. Plus whatever was "always" allowed on the PC.
+- **Blocked** runs never start: e.g. `rm -rf`, `format`, `shutdown`.
+- Anything else **asks** on the PC. The agent sends `run.approval` and asks in its terminal: allow once,
+  always allow that command in this project, or deny. No answer within 2 minutes, or no terminal to
+  ask in, is a denial.
+
+Then the agent sends, to every phone:
+
+1. `run.approval` if it asks, then
+2. `run.start` once the program is running, with the command line it runs and `started` (ISO 8601),
+3. `run.output` chunks (stdout and stderr together, as text), then
+4. exactly one `run.exit`.
+
+Every `run.start` request ends in exactly one `run.exit`, also when it never started. `reason`:
+
+| reason | meaning |
+|---|---|
+| `exited` | the program ended by itself; `code` is its exit code |
+| `stopped` | `run.stop` |
+| `timeout` | it ran longer than the time limit (30 minutes) and was stopped |
+| `denied` | not allowed on the PC; `message` says why |
+| `blocked` | the rules forbid it |
+| `failed` | it couldn't start; `message` says why and `error` is a code: `busy` (another run is going), `invalid`, `not_found`, `unsupported` (e.g. no interpreter for that file) or `error` |
+
+`code` is null unless `reason` is `exited`. `duration` is in seconds. Stopping ends the program and
+everything it started. A refused start (`failed` or `blocked` before anything ran) only goes to the
+phone that asked. A `run.stop` for a run that is over is ignored.
+
 ## HTTP
 
 See `openapi.yaml` for the exact shapes.
@@ -114,6 +172,7 @@ See `openapi.yaml` for the exact shapes.
 | `GET /<view>/` | no | any other page-like path falls back to `index.html`, so client-side views survive a reload |
 | `GET /api/files?t=` | yes | `{ root, files }` |
 | `/api/git/*?t=` | yes | git, see below |
+| `/api/run/*?t=` | yes | run history, see below |
 | `GET /health` | no | `{ ok: true }` |
 
 A failed `/api/*` request answers with a non-2xx status and `{ code, message }`, the same `code`s
@@ -169,3 +228,18 @@ Git error codes, all with status 409 unless noted:
 | `timeout` | git took too long (504); a push or pull may still have reached the remote |
 
 Other git failures (e.g. local changes a checkout would overwrite) are `conflict` with git's own message.
+
+### Run history
+The agent remembers the last 50 runs until it restarts.
+
+| Name | Request | Reply |
+|---|---|---|
+| `run.history` | `GET /api/run/runs` | `{ runs: [Run] }`, newest first |
+| `run.get` | `GET /api/run/runs/{id}` | `Run` with `output` and `at`: the output so far (the last 100,000 characters) and how many characters came before it |
+
+- `Run`: `id`, `kind`, `command`, `cwd`, `state` (`waiting` for approval, `running` or `done`),
+  `started` (ISO 8601, when it was asked for), `duration` (seconds, null while it runs), and once it is
+  `done`, `reason` and `code` as in `run.exit`.
+
+A phone that reconnects during a run gets the output so far from `run.get` and then keeps the
+`run.output` chunks whose `at` is past what it has.

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/tether/protocol/events.schema.json",
-  "title": "Tether WebSocket messages (v0.4)",
+  "title": "Tether WebSocket messages (v0.5)",
   "description": "Every frame on /ws is one of these JSON objects. See PROTOCOL.md for the rules around them.",
   "oneOf": [
     { "$ref": "#/$defs/PhoneMessage" },
@@ -33,7 +33,9 @@
         { "$ref": "#/$defs/Rename" },
         { "$ref": "#/$defs/Delete" },
         { "$ref": "#/$defs/Close" },
-        { "$ref": "#/$defs/Ping" }
+        { "$ref": "#/$defs/Ping" },
+        { "$ref": "#/$defs/RunStart" },
+        { "$ref": "#/$defs/RunStop" }
       ]
     },
     "Open": {
@@ -86,6 +88,31 @@
       "required": ["type"],
       "properties": { "type": { "const": "ping" } }
     },
+    "RunId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$",
+      "description": "Chosen by the phone, new for each run."
+    },
+    "RunStart": {
+      "type": "object",
+      "required": ["type", "id", "kind"],
+      "properties": {
+        "type": { "const": "run.start" },
+        "id": { "$ref": "#/$defs/RunId" },
+        "kind": { "enum": ["file", "tests", "command"] },
+        "path": { "$ref": "#/$defs/Path", "description": "kind file: the file to run (required). kind tests: only these tests." },
+        "command": { "type": "string", "minLength": 1, "description": "kind command: the command line (required)." },
+        "cwd": { "type": "string", "description": "Project-relative folder to run in; default the project root." }
+      }
+    },
+    "RunStop": {
+      "type": "object",
+      "required": ["type", "id"],
+      "properties": {
+        "type": { "const": "run.stop" },
+        "id": { "$ref": "#/$defs/RunId" }
+      }
+    },
 
     "AgentMessage": {
       "description": "Agent -> phone.",
@@ -97,7 +124,11 @@
         { "$ref": "#/$defs/Renamed" },
         { "$ref": "#/$defs/Deleted" },
         { "$ref": "#/$defs/Error" },
-        { "$ref": "#/$defs/Pong" }
+        { "$ref": "#/$defs/Pong" },
+        { "$ref": "#/$defs/RunApproval" },
+        { "$ref": "#/$defs/RunStarted" },
+        { "$ref": "#/$defs/RunOutput" },
+        { "$ref": "#/$defs/RunExit" }
       ]
     },
     "Hello": {
@@ -167,13 +198,59 @@
         "type": { "const": "error" },
         "code": { "enum": ["invalid", "not_found", "conflict", "unsupported", "error"] },
         "message": { "type": "string", "description": "Human-readable; shown to the user as-is." },
-        "op": { "enum": ["open", "write", "rename", "delete", "close", "ping"], "description": "Type of the request that failed." }
+        "op": { "enum": ["open", "write", "rename", "delete", "close", "ping", "run.start", "run.stop"], "description": "Type of the request that failed." }
       }
     },
     "Pong": {
       "type": "object",
       "required": ["type"],
       "properties": { "type": { "const": "pong" } }
+    },
+    "RunApproval": {
+      "type": "object",
+      "description": "The run waits for someone at the PC to allow it.",
+      "required": ["type", "id", "command", "cwd"],
+      "properties": {
+        "type": { "const": "run.approval" },
+        "id": { "$ref": "#/$defs/RunId" },
+        "command": { "type": "string", "description": "The command line it would run." },
+        "cwd": { "type": "string", "description": "Project-relative folder, \".\" for the project root." }
+      }
+    },
+    "RunStarted": {
+      "type": "object",
+      "description": "Agent -> phone run.start: the program is running.",
+      "required": ["type", "id", "command", "cwd", "started"],
+      "properties": {
+        "type": { "const": "run.start" },
+        "id": { "$ref": "#/$defs/RunId" },
+        "command": { "type": "string" },
+        "cwd": { "type": "string" },
+        "started": { "type": "string", "format": "date-time" }
+      }
+    },
+    "RunOutput": {
+      "type": "object",
+      "required": ["type", "id", "data", "at"],
+      "properties": {
+        "type": { "const": "run.output" },
+        "id": { "$ref": "#/$defs/RunId" },
+        "data": { "type": "string", "description": "stdout and stderr together, as printed." },
+        "at": { "type": "integer", "minimum": 0, "description": "Characters of output before data." }
+      }
+    },
+    "RunExit": {
+      "type": "object",
+      "required": ["type", "id", "reason", "code", "duration"],
+      "properties": {
+        "type": { "const": "run.exit" },
+        "id": { "$ref": "#/$defs/RunId" },
+        "reason": { "enum": ["exited", "stopped", "timeout", "denied", "blocked", "failed"] },
+        "code": { "type": ["integer", "null"], "description": "Exit code; null unless reason is exited." },
+        "duration": { "type": "number", "minimum": 0, "description": "Seconds." },
+        "message": { "type": "string", "description": "Why it was denied, blocked or failed; for people." },
+        "error": { "enum": ["busy", "invalid", "not_found", "unsupported", "error"], "description": "With reason failed." }
+      }
     }
   }
 }
