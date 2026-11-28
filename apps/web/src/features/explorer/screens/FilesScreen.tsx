@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { IconButton } from "@/components/IconButton";
-import { CollapseIcon, NewFileIcon, RefreshIcon, TargetIcon } from "@/design/icons";
+import { CollapseIcon, ExpandIcon, NewFileIcon, RefreshIcon, TargetIcon } from "@/design/icons";
 import { useStore } from "@/core/store/createStore";
 import { FileMenu, type FileAction } from "../components/FileMenu";
 import { FileTree } from "../components/FileTree";
@@ -26,6 +26,17 @@ export interface FilesScreenProps {
 export function FilesScreen({ explorer, current, onOpen, onCreate, onAction }: FilesScreenProps) {
   const state = useStore(explorer.store);
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  /** Which file "Show open file" last flashed, and a counter that replays it. */
+  const [flashed, setFlashed] = useState({ path: "", n: 0 });
+  const flash = flashed.path === current ? flashed.n : 0;
+  const list = useRef<HTMLDivElement>(null);
+  const anyOpen = state.open.size > 0;
+
+  // After "Show open file": bring its row to the middle of the list (it also flashes).
+  useEffect(() => {
+    if (!flash) return;
+    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  }, [flash]);
   const rows = useMemo(
     () => treeRows(state.files, state.open, state.query),
     [state.files, state.open, state.query],
@@ -35,11 +46,19 @@ export function FilesScreen({ explorer, current, onOpen, onCreate, onAction }: F
     <section className={styles.screen} aria-label="Files">
       <div className={styles.toolbar}>
         <SearchField value={state.query} onChange={explorer.setQuery} />
-        <IconButton label="Show open file in tree" disabled={!current} onClick={() => current && explorer.reveal(current)}>
+        <IconButton
+          label="Show open file in tree"
+          disabled={!current}
+          onClick={() => {
+            if (!current) return;
+            explorer.locate(current);
+            setFlashed((f) => ({ path: current, n: f.n + 1 }));
+          }}
+        >
           <TargetIcon />
         </IconButton>
-        <IconButton label="Collapse all" onClick={explorer.collapseAll}>
-          <CollapseIcon />
+        <IconButton label={anyOpen ? "Collapse all" : "Expand all"} onClick={explorer.toggleCollapse}>
+          {anyOpen ? <CollapseIcon /> : <ExpandIcon />}
         </IconButton>
         <IconButton label="New file" onClick={() => onCreate()}>
           <NewFileIcon />
@@ -53,7 +72,7 @@ export function FilesScreen({ explorer, current, onOpen, onCreate, onAction }: F
         </span>
       </div>
 
-      <div className={styles.list}>
+      <div ref={list} className={styles.list}>
         {state.status === "error" && state.files.length === 0 ? (
           <EmptyState
             title="Can't load your files"
@@ -67,7 +86,7 @@ export function FilesScreen({ explorer, current, onOpen, onCreate, onAction }: F
             {state.query.trim() ? "Try another part of the name or path." : "Create one with the New file button."}
           </EmptyState>
         ) : (
-          <FileTree rows={rows} current={current} onOpen={onOpen} onToggle={explorer.toggleFolder} onMenu={setMenuFor} />
+          <FileTree rows={rows} current={current} onOpen={onOpen} onToggle={explorer.toggleFolder} onMenu={setMenuFor} flash={flash} />
         )}
       </div>
 

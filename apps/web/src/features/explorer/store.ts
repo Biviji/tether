@@ -17,6 +17,11 @@ export interface ExplorerState {
   unauthorized: boolean;
   query: string;
   open: ReadonlySet<string>;
+  /**
+   * The folders that were open before Collapse all, so Expand all puts them back. Any other
+   * change to the open folders forgets it.
+   */
+  undo: ReadonlySet<string> | null;
 }
 
 const sorted = (files: Iterable<string>) => [...new Set(files)].sort();
@@ -30,6 +35,7 @@ export function createExplorerStore(fetchListing: () => Promise<FileListing>) {
     unauthorized: false,
     query: "",
     open: new Set(),
+    undo: null,
   });
   let loads = 0;
 
@@ -83,15 +89,35 @@ export function createExplorerStore(fetchListing: () => Promise<FileListing>) {
         const open = new Set(s.open);
         if (open.has(path)) open.delete(path);
         else open.add(path);
-        return { open };
+        return { open, undo: null };
       });
     },
 
-    collapseAll: () => store.set({ open: new Set() }),
+    collapseAll: () => store.set({ open: new Set(), undo: null }),
+
+    /**
+     * Collapse all, or (when nothing is open) unfold again: the folders open before the last
+     * collapse, or every folder if there is nothing to go back to.
+     */
+    toggleCollapse() {
+      const { open, undo, files } = store.get();
+      if (open.size > 0) store.set({ open: new Set(), undo: open });
+      else if (undo) store.set({ open: undo, undo: null });
+      else store.set({ open: new Set(files.flatMap(ancestors)), undo: null });
+    },
+
+    /** Show open file: no search in the way, and the folders above it open (others stay as they are). */
+    locate(path: string) {
+      store.set((s) => {
+        const missing = ancestors(path).filter((dir) => !s.open.has(dir));
+        return missing.length ? { query: "", open: new Set([...s.open, ...missing]), undo: null } : { query: "" };
+      });
+    },
 
     /** Open every folder above `path`, so the file is visible in the tree. */
     reveal(path: string) {
-      store.set((s) => ({ open: new Set([...s.open, ...ancestors(path)]) }));
+      const missing = ancestors(path).filter((dir) => !store.get().open.has(dir));
+      if (missing.length) store.set((s) => ({ open: new Set([...s.open, ...missing]), undo: null }));
     },
   };
 }

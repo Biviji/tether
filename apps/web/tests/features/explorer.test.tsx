@@ -93,6 +93,52 @@ describe("explorer store", () => {
     explorer.collapseAll();
     expect(explorer.store.get().open.size).toBe(0);
   });
+
+  const openFolders = (explorer: ReturnType<typeof createExplorerStore>) => [...explorer.store.get().open].sort();
+
+  it("collapses all, and a second tap unfolds what was open", async () => {
+    const explorer = createExplorerStore(async () => ({ root: "p", files: FILES }));
+    await explorer.load();
+    explorer.collapseAll();
+    explorer.reveal("apps/agent/main.py");
+    explorer.toggleCollapse();
+    expect(openFolders(explorer)).toEqual([]);
+    explorer.toggleCollapse();
+    expect(openFolders(explorer)).toEqual(["apps", "apps/agent"]);
+  });
+
+  it("expands every folder when nothing was open before", async () => {
+    const explorer = createExplorerStore(async () => ({ root: "p", files: FILES }));
+    await explorer.load();
+    explorer.collapseAll();
+    explorer.toggleCollapse();
+    expect(openFolders(explorer)).toEqual(["apps", "apps/agent", "apps/web", "apps/web/src"]);
+  });
+
+  it("forgets the undo once a folder is opened by hand", async () => {
+    const explorer = createExplorerStore(async () => ({ root: "p", files: FILES }));
+    await explorer.load();
+    explorer.toggleCollapse();                     // everything was open: now nothing is
+    explorer.toggleFolder("apps");
+    explorer.toggleFolder("apps");                 // closed again, but by hand
+    explorer.toggleCollapse();
+    expect(openFolders(explorer)).toHaveLength(4);  // expand all, not the old set
+    expect(explorer.store.get().undo).toBeNull();
+  });
+
+  it("locates a file: clears the search and opens only the folders above it", async () => {
+    const explorer = createExplorerStore(async () => ({ root: "p", files: FILES }));
+    await explorer.load();
+    explorer.collapseAll();
+    explorer.toggleFolder("apps");
+    explorer.toggleFolder("apps/web");
+    explorer.setQuery("readme");
+    explorer.locate("apps/agent/main.py");
+    expect(openFolders(explorer)).toEqual(["apps", "apps/agent", "apps/web"]);   // nothing folded
+    expect(explorer.store.get().query).toBe("");
+    explorer.locate("apps/agent/main.py");                                      // same again, no toggle
+    expect(openFolders(explorer)).toEqual(["apps", "apps/agent", "apps/web"]);
+  });
 });
 
 describe("Files screen", () => {
@@ -138,5 +184,25 @@ describe("Files screen", () => {
     render(<FilesScreen explorer={explorer} current={null} onOpen={vi.fn()} onCreate={vi.fn()} onAction={vi.fn()} />);
     expect(screen.getByRole("heading", { name: "Can't load your files" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("shows the open file: unfolds to it and flashes its row, on every tap", async () => {
+    await renderFiles();
+    await userEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+    const target = screen.getByRole("button", { name: "Show open file in tree" });
+    await userEvent.click(target);
+    const tree = screen.getByRole("tree");
+    expect(within(tree).getByRole("treeitem", { selected: true })).toHaveClass(/flash/);
+    expect(within(tree).queryByRole("button", { name: "a.ts" })).not.toBeInTheDocument();   // apps/web was folded, stays so
+    await userEvent.click(target);
+    expect(within(tree).getByRole("treeitem", { selected: true })).toHaveTextContent("main.py");   // still shown
+  });
+
+  it("switches between Collapse all and Expand all", async () => {
+    await renderFiles();
+    await userEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+    expect(screen.queryByRole("button", { name: "main.py" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Expand all" }));
+    expect(screen.getByRole("button", { name: "main.py" })).toBeInTheDocument();
   });
 });
