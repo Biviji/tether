@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -77,7 +77,8 @@ describe("PathDialog", () => {
 });
 
 describe("ConfirmDialog", () => {
-  it("focuses Cancel and confirms only on the confirm button", async () => {
+  it("focuses Cancel (from the keyboard) and confirms only on the confirm button", async () => {
+    fireEvent.keyDown(document, { key: "Enter" });
     const onConfirm = vi.fn();
     const onCancel = vi.fn();
     render(<ConfirmDialog open title="Delete file?" message="a.py will be deleted." confirmLabel="Delete" danger onConfirm={onConfirm} onCancel={onCancel} />);

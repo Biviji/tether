@@ -15,6 +15,17 @@ export interface DialogProps {
   leading?: ReactNode;
 }
 
+/**
+ * Whether the last input was a tap or a key. After a tap the sheet itself takes the focus:
+ * iOS draws the focus ring on whatever gets it, so its first item looked selected. After a
+ * key, the first item takes it as before, so keyboard users land on something.
+ */
+let lastInput: "pointer" | "key" = "key";
+if (typeof document !== "undefined") {
+  document.addEventListener("pointerdown", () => (lastInput = "pointer"), true);
+  document.addEventListener("keydown", () => (lastInput = "key"), true);
+}
+
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /**
@@ -35,7 +46,7 @@ export function Dialog({ open, onClose, title, description, children, actions, l
     if (!open) return;
     const before = document.activeElement as HTMLElement | null;
     const node = sheet.current;
-    const first = node?.querySelector<HTMLElement>(FOCUSABLE);
+    const first = lastInput === "key" ? node?.querySelector<HTMLElement>(FOCUSABLE) : null;
     (first ?? node)?.focus();
 
     function onKey(event: KeyboardEvent) {
@@ -48,7 +59,10 @@ export function Dialog({ open, onClose, title, description, children, actions, l
       const items = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE));
       if (items.length === 0) return;
       const [head, tail] = [items[0], items[items.length - 1]];
-      if (event.shiftKey && document.activeElement === head) {
+      if (document.activeElement === node) {          // opened by a tap: Tab starts at an end
+        event.preventDefault();
+        (event.shiftKey ? tail : head).focus();
+      } else if (event.shiftKey && document.activeElement === head) {
         event.preventDefault();
         tail.focus();
       } else if (!event.shiftKey && document.activeElement === tail) {
