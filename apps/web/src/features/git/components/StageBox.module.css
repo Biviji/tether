@@ -1,0 +1,78 @@
+/* Board: Git, .box: a tinted glass square with a gradient rim; off is grey without the tick. */
+
+/* The touch target, bigger than the box; the negative margin keeps the row's spacing the board's. */
+.box {
+  all: unset;
+  flex: none;
+  width: var(--size-tap);
+  height: var(--size-tap);
+  margin: 0 calc((var(--size-stage-box) - var(--size-tap)) / 2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-button);
+  cursor: pointer;
+}
+
+.mark {
+  --tint: 255 122 46;
+  --rim: 255 214 176;
+  position: relative;
+  box-sizing: border-box;
+  width: var(--size-stage-box);
+  height: var(--size-stage-box);
+  border-radius: var(--radius-seg);
+  background-image: linear-gradient(135deg, rgb(var(--tint) / 30%), rgb(var(--tint) / 6%));
+}
+
+.box[data-state="off"] .mark {
+  --tint: 150 158 172;
+  --rim: 200 206 218;
+}
+
+/* The rim. */
+.mark::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, rgb(var(--rim) / 80%), rgb(var(--tint) / 30%) 45%, rgb(var(--tint) / 6%) 80%, rgb(var(--tint) / 0%));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* The tick, or a bar when only part of the file is staged. */
+.mark::after {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-label);
+  font-weight: var(--weight-medium);
+  background: linear-gradient(180deg, rgb(var(--rim) / 95%), rgb(var(--tint) / 50%));
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.box[data-state="on"] .mark::after {
+  content: "✓";
+}
+
+.box[data-state="mixed"] .mark::after {
+  content: "–";
+}
+
+.box:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.box:focus-visible {
+  outline: 2px solid var(--color-accent-3);
+  outline-offset: -2px;
+}

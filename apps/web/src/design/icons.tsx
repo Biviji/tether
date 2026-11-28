@@ -156,6 +156,37 @@ export const CloseIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const ChevronUpIcon = (p: IconProps) => (
+  <Icon strokeWidth={2.2} {...p}>
+    <path d="M4.5 12.5l5.5-5 5.5 5" />
+  </Icon>
+);
+
+export const ArrowUpIcon = (p: IconProps) => (
+  <Icon strokeWidth={1.8} {...p}>
+    <path d="M10 15.5v-11M5.5 9L10 4.5 14.5 9" />
+  </Icon>
+);
+
+export const WarningIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M10 3.5l7 12.5H3z" />
+    <path d="M10 8.5v3.2M10 14v.1" />
+  </Icon>
+);
+
+export const CheckIcon = (p: IconProps) => (
+  <Icon strokeWidth={2} {...p}>
+    <path d="M4.5 10.5l3.5 3.5 7.5-8" />
+  </Icon>
+);
+
+export const ChevronRightIcon = (p: IconProps) => (
+  <Icon strokeWidth={2} {...p}>
+    <path d="M8 4.5l5.5 5.5L8 15.5" />
+  </Icon>
+);
+
 export const ChevronLeftIcon = (p: IconProps) => (
   <Icon strokeWidth={2} {...p}>
     <path d="M12 4.5L6.5 10l5.5 5.5" />

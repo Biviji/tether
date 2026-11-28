@@ -1,0 +1,126 @@
+/* Board: History (back + title + branch pill, a timeline of commits). */
+
+.screen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--z-nav);
+  max-width: var(--size-app-max);
+  /* Over the header, down to the bottom bar, which stays (like Diff). */
+  height: calc(var(--app-height, 100dvh) - var(--size-nav) - var(--safe-bottom-bar));
+  margin: 0 auto;
+  padding-top: var(--safe-top-bar);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
+}
+
+.header {
+  height: var(--size-header);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-5) 0 var(--space-3);
+}
+
+.title {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-sheet-title);
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+}
+
+.branch {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: var(--space-1) var(--space-5);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-a18);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-small);
+  color: var(--color-accent-3);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.list {
+  margin: 0;
+  padding: var(--space-4) var(--space-8) var(--space-8);
+  list-style: none;
+}
+
+/* Dot and line in the left column, subject and details beside it. */
+.commit {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 0 0 var(--space-8) calc(var(--space-6) + var(--space-8));
+  font-family: var(--font-ui);
+}
+
+.commit:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--space-6) / 2 + var(--space-2) - 1px);
+  top: calc(var(--space-6) + var(--space-3));
+  bottom: var(--space-1);
+  width: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--color-border-strong);
+}
+
+.dot {
+  position: absolute;
+  left: var(--space-2);
+  top: var(--space-2);
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-3);
+  box-shadow: 0 0 0 3px var(--color-accent-a22);
+}
+
+.commit[data-pushed="true"] .dot {
+  background: var(--color-muted-2);
+  box-shadow: 0 0 0 3px var(--color-border);
+}
+
+.subject {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-label);
+  color: var(--color-text);
+}
+
+.meta {
+  font-size: var(--font-size-small);
+  color: var(--color-muted);
+}
+
+.meta code {
+  font-family: var(--font-code);
+  color: var(--color-text-soft);
+}
+
+.note {
+  margin: var(--space-9) var(--space-8);
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  color: var(--color-muted);
+}

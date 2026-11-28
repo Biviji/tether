@@ -1,0 +1,225 @@
+/* Board: Diff (back + file + counts, Unified / Split, .hk hunks, .d lines, jumps and Stage file). */
+
+.screen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--z-nav);
+  max-width: var(--size-app-max);
+  /* Over the header, down to the bottom bar, which stays (like Search). */
+  height: calc(var(--app-height, 100dvh) - var(--size-nav) - var(--safe-bottom-bar));
+  margin: 0 auto;
+  padding-top: var(--safe-top-bar);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
+}
+
+.header {
+  height: var(--size-header);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-5);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  margin-left: var(--space-2);
+  font-family: var(--font-ui);
+}
+
+.name,
+.dir {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  font-size: var(--font-size-button-lg);
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+}
+
+.dir {
+  font-size: var(--font-size-small);
+  color: var(--color-muted);
+}
+
+.counts {
+  flex: none;
+  display: flex;
+  gap: var(--space-4);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  font-weight: var(--weight-bold);
+}
+
+.added { color: var(--color-ok); }
+.removed { color: var(--color-danger-2); }
+
+.segment {
+  height: var(--size-button);
+  flex: none;
+  display: flex;
+  margin: var(--space-2) var(--space-5) var(--space-5);
+  padding: var(--space-2);
+  box-sizing: border-box;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+}
+
+.seg {
+  all: unset;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-seg);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  font-weight: var(--weight-medium);
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.seg[aria-pressed="true"] {
+  background: var(--color-raised);
+  color: var(--color-text);
+}
+
+.seg:focus-visible {
+  outline: 2px solid var(--color-accent-3);
+  outline-offset: 2px;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* Long lines scroll sideways together rather than wrapping. */
+.lines {
+  min-width: max-content;
+  padding-bottom: var(--space-8);
+}
+
+.lines[data-mode="split"] {
+  min-width: 100%;
+}
+
+.hunk {
+  height: var(--size-row);
+  display: flex;
+  align-items: center;
+  margin-top: var(--space-4);
+  padding: 0 var(--space-6);
+  scroll-margin-top: var(--space-4);
+  background: var(--color-surface);
+  font-family: var(--font-code);
+  font-size: var(--font-size-small);
+  white-space: pre;
+  color: var(--color-muted);
+}
+
+.hunk:first-child {
+  margin-top: 0;
+}
+
+.line {
+  display: flex;
+  min-height: var(--size-diff-line);
+  line-height: var(--size-diff-line);
+  font-family: var(--font-code);
+  font-size: var(--font-size-small);
+  white-space: pre;
+  color: var(--color-toast-text);
+}
+
+.number {
+  width: var(--size-diff-number);
+  flex: none;
+  box-sizing: border-box;
+  padding-right: var(--space-4);
+  text-align: right;
+  background: var(--color-sunken);
+  color: var(--color-gutter);
+}
+
+.sign {
+  width: var(--size-diff-mark);
+  flex: none;
+  text-align: center;
+  color: var(--color-gutter);
+}
+
+.code {
+  padding-right: var(--space-6);
+}
+
+.add {
+  background: var(--color-ok-a14);
+  color: var(--color-ok-ink);
+}
+
+.add .sign { color: var(--color-ok); }
+
+.del {
+  background: var(--color-bad-bg);
+  color: var(--color-bad-ink);
+}
+
+.del .sign { color: var(--color-danger-2); }
+
+/* Split: two halves, each cutting its own long lines. */
+.pairRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.pairRow > .line {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.pairRow > .line + .line {
+  box-shadow: inset 1px 0 0 var(--color-border);
+}
+
+.pairRow .code {
+  padding-left: var(--space-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.none {
+  background: var(--color-sunken);
+}
+
+.note {
+  margin: var(--space-8);
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  color: var(--color-muted);
+}
+
+.actions {
+  flex: none;
+  display: flex;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  background: var(--color-panel);
+}
+
+.stage {
+  flex: 1;
+}

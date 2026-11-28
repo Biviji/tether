@@ -1,5 +1,6 @@
 import { RangeSetBuilder, StateField, type EditorState } from "@codemirror/state";
 import { Decoration, EditorView, type DecorationSet } from "@codemirror/view";
+import { PC_MARK, PHONE_MARK, SPLIT_MARK } from "../conflicts";
 
 /** Colours the conflict markers the agent writes (modules/sync/merge.py) and each side between them. */
 const MARK = Decoration.line({ class: "cm-conflict-mark" });
@@ -11,13 +12,13 @@ function find(state: EditorState): DecorationSet {
   let side: Decoration | null = null;
   let from = 0;
   for (const text of state.doc.iterLines()) {
-    if (text === "<<<<<<< phone") {
+    if (text === PHONE_MARK) {
       builder.add(from, from, MARK);
       side = PHONE;
-    } else if (text === "=======" && side === PHONE) {
+    } else if (text === SPLIT_MARK && side === PHONE) {
       builder.add(from, from, MARK);
       side = PC;
-    } else if (text === ">>>>>>> PC" && side) {
+    } else if (text === PC_MARK && side) {
       builder.add(from, from, MARK);
       side = null;
     } else if (side) {

@@ -245,6 +245,11 @@
   --size-drawer-header: 60px;
   --size-drawer-actions: 68px;
   --size-splash-mark-space: 200px;
+  --size-diff-line: 24px;           /* one line of a diff (board Diff) */
+  --size-diff-number: 34px;
+  --size-diff-mark: 18px;
+  --size-stage-box: 22px;           /* the staged checkbox on Git */
+  --size-commit-message: 96px;
   --size-app-icon: 56px;            /* the home-screen icon on the Install sheet */  /* board Splash: the space around the 111px mark */
 
   /* ---- Motion ---- */

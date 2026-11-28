@@ -133,6 +133,38 @@ describe("session", () => {
     const { seq } = writes(socket)[0] as { seq: number };
     socket.receive({ type: "ack", path: "a.py", seq, base: "M1", content: "mine and pc", conflicts: 1 });
     expect(session.sync.store.get()).toMatchObject({ text: "mine and pc", unsaved: false });
+    expect(session.conflict.get().path).toBe("a.py");                 // the Conflict screen shows
+  });
+
+  it("resolves a conflict to one side and saves it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { session, socket } = await connected();
+    session.openFile("a.py");
+    socket.receive({ type: "opened", path: "a.py", content: "v1", base: "B1" });
+    session.sync.edit("mine");
+    session.sync.flushNow();
+    const { seq } = writes(socket)[0] as { seq: number };
+    const merged = "top\n<<<<<<< phone\nmine\n=======\npc\n>>>>>>> PC\n";
+    socket.receive({ type: "ack", path: "a.py", seq, base: "M1", content: merged, conflicts: 1 });
+    session.resolveConflict("pc");
+    expect(session.conflict.get().path).toBeNull();
+    expect(session.sync.store.get().text).toBe("top\npc\n");
+    vi.advanceTimersByTime(WRITE_DELAY_MS);
+    expect(writes(socket).at(-1)).toMatchObject({ content: "top\npc\n", base: "M1" });
+    vi.useRealTimers();
+  });
+
+  it("goes back to the editor to compare line by line", async () => {
+    const { session, socket } = await connected();
+    session.openFile("a.py");
+    socket.receive({ type: "opened", path: "a.py", content: "v1", base: "B1" });
+    session.sync.edit("mine");
+    session.sync.flushNow();
+    const { seq } = writes(socket)[0] as { seq: number };
+    socket.receive({ type: "ack", path: "a.py", seq, base: "M1", content: "<<<<<<< phone\na\n=======\nb\n>>>>>>> PC", conflicts: 1 });
+    session.closeConflict();
+    expect(session.conflict.get().path).toBeNull();
+    expect(session.sync.store.get().text).toContain("<<<<<<< phone");     // nothing was changed
   });
 
   it("doesn't leave a file whose edits the PC hasn't got while offline", async () => {
@@ -386,5 +418,33 @@ describe("session", () => {
     session.retry();
     expect(socket.reconnectNow).toHaveBeenCalled();
     await vi.waitFor(() => expect(session.explorer.store.get().files).toEqual(["x.py"]));
+  });
+});
+
+describe("session and git", () => {
+  it("lists the files again after a checkout or pull moves HEAD", async () => {
+    const status = { repo: "tether", branch: "main", head: "aaaaaaa", upstream: null, ahead: 0, behind: 0, remote: null, default: true, files: [] };
+    const api = {
+      status: vi.fn(async () => status),
+      checkout: vi.fn(async () => ({ ...status, branch: "dev", head: "bbbbbbb" })),
+      log: vi.fn(async () => ({ commits: [] })),
+    };
+    let socket!: FakeSocket;
+    const listing = vi.fn(async () => ({ root: "tether", files: ["a.py"] }));
+    const session = createSession("tok", {
+      url: "ws://test",
+      fetchListing: listing,
+      createSocket: (options: SocketOptions) => (socket = new FakeSocket(options.handlers)),
+      tabs: createTabsStore(null),
+      git: api as never,
+    });
+    session.start();
+    await vi.waitFor(() => expect(session.explorer.store.get().status).toBe("ready"));
+    socket.open();
+    await session.git.refresh();
+    await session.git.refresh();                       // same HEAD: nothing to reload
+    expect(listing).toHaveBeenCalledTimes(1);
+    await session.git.checkout("dev");
+    await vi.waitFor(() => expect(listing).toHaveBeenCalledTimes(2));
   });
 });

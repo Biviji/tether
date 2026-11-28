@@ -60,8 +60,10 @@ class ExportFiles(StaticFiles):
         try:
             return await super().get_response(path, scope)
         except HTTPException as exc:
-            if exc.status_code != 404 or "." in PurePosixPath(path).name:
-                raise                               # a missing script stays a 404, not HTML
+            if exc.status_code != 404 or "." in PurePosixPath(path).name or Path(path).parts[:1] == ("api",):
+                # A missing script stays a 404, not HTML; so does an API call this agent doesn't
+                # have (a newer phone app), so the phone can say the agent needs updating.
+                raise
             return self._page(scope)
 
     @staticmethod
