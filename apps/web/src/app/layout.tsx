@@ -17,8 +17,11 @@ export const metadata: Metadata = {
   description: "Edit the code on your computer from your phone.",
   manifest: "/manifest.webmanifest",
   applicationName: "Tether",
-  // The app draws behind the status bar (viewportFit cover, --safe-top), with white status text.
-  appleWebApp: { capable: true, title: "Tether", statusBarStyle: "black-translucent" },
+  // Only the title, not appleWebApp: that always adds a status-bar-style tag, and with
+  // black-translucent iOS reports the screen short by the status bar's height, which left an
+  // empty band under the bottom bar (core/viewport.ts sizes the app from that height).
+  // Without the tag the home-screen app looks as it did before the manifest.
+  other: { "apple-mobile-web-app-title": "Tether" },
   icons: {
     icon: [{ url: "/brand/icon-192.png", sizes: "192x192", type: "image/png" }],
     apple: [{ url: "/brand/apple-touch-icon.png", sizes: "180x180" }],
