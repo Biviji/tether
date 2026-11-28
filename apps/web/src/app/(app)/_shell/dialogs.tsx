@@ -19,6 +19,8 @@ export interface PathRequest {
   validate?: (path: string) => string;
   /** File type chips, see PathDialog. */
   types?: readonly string[];
+  /** Ask for a folder, see PathDialog. */
+  folder?: boolean;
 }
 
 export interface ConfirmRequest {
@@ -73,6 +75,7 @@ export function DialogHost() {
         select={path?.select}
         validate={path?.validate}
         types={path?.types}
+        folder={path?.folder}
         onSubmit={closePath}
         onCancel={() => closePath(null)}
       />

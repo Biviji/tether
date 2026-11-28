@@ -17,14 +17,16 @@ export interface PathDialogProps {
   select?: [number, number];
   /** Extra checks after the basic path rules; return a message or "". */
   validate?: (path: string) => string;
+  /** Asks for a folder instead of a file: a trailing "/" is fine. */
+  folder?: boolean;
   /** Extensions offered as chips under the field (New file); a tap sets the file's extension. */
   types?: readonly string[];
   onSubmit: (path: string) => void;
   onCancel: () => void;
 }
 
-/** Asks for a project-relative file path (New file, Rename). */
-export function PathDialog({ open, title, submitLabel, initial, select, validate, types, onSubmit, onCancel }: PathDialogProps) {
+/** Asks for a project-relative file or folder path (New file, New folder, Rename). */
+export function PathDialog({ open, title, submitLabel, initial, select, validate, folder, types, onSubmit, onCancel }: PathDialogProps) {
   const [value, setValue] = useState(initial);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -67,8 +69,15 @@ export function PathDialog({ open, title, submitLabel, initial, select, validate
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const path = normalizePath(value);
-    const problem = validatePath(path) || validate?.(path) || "";
+    let path = normalizePath(value);
+    let problem: string;
+    if (folder) {
+      path = path.replace(/\/+$/, "");             // "arrays/" names the folder too
+      problem = path ? validatePath(path) : "Enter a folder name.";
+    } else {
+      problem = validatePath(path);
+    }
+    problem ||= validate?.(path) || "";
     if (problem) {
       setError(problem);
       return;
