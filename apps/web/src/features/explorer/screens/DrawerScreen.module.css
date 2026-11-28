@@ -1,0 +1,95 @@
+/* Board: Drawer (a panel over the dimmed editor; header, search, tree, two buttons). */
+
+.root {
+  position: fixed;
+  /* The visible part of the screen (core/viewport.ts), like the shell and dialogs. */
+  inset: 0 0 auto 0;
+  height: var(--app-height, 100dvh);
+  z-index: var(--z-sheet);
+  display: flex;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--color-scrim);
+  animation: drawer-fade var(--duration-base) var(--ease-out);
+}
+
+.panel {
+  position: relative;
+  /* Always leave a strip of editor to tap to close. */
+  width: min(var(--size-drawer), calc(100% - var(--size-tap)));
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--safe-top-bar);
+  border-radius: 0 var(--radius-sheet) var(--radius-sheet) 0;
+  background: var(--color-panel);
+  outline: none;
+  animation: drawer-in var(--duration-base) var(--ease-out);
+}
+
+.header {
+  height: var(--size-drawer-header);
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-7);
+}
+
+.searchRow {
+  height: calc(var(--size-button) + var(--space-4));
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-5);
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.empty {
+  margin: var(--space-9) 0 0;
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  color: var(--color-muted);
+}
+
+.actions {
+  height: calc(var(--size-drawer-actions) + var(--safe-bottom-bar));
+  flex: none;
+  display: flex;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-5) calc(var(--space-6) + var(--safe-bottom-bar));
+  box-sizing: border-box;
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes drawer-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scrim,
+  .panel {
+    animation: none;
+  }
+}
+
+/* The board's field is sunk into the panel. */
+.searchRow .search {
+  background: var(--color-bg);
+}

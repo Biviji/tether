@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { initToken } from "@/core/session/token";
 import { createStore, useStore } from "@/core/store/createStore";
 import { fitToVisualViewport, markHomeScreenApp } from "@/core/viewport";
@@ -9,6 +9,7 @@ import { StatusPill } from "@/features/connection/components/StatusPill";
 import { ConnectingScreen } from "@/features/connection/screens/ConnectingScreen";
 import { NoComputerScreen } from "@/features/connection/screens/NoComputerScreen";
 import { EditorScreen } from "@/features/editor/screens/EditorScreen";
+import { DrawerScreen } from "@/features/explorer/screens/DrawerScreen";
 import { FilesScreen } from "@/features/explorer/screens/FilesScreen";
 import { createSession, type Session } from "./_session/session";
 import { AppShell } from "./_shell/AppShell";
@@ -47,6 +48,7 @@ function ConnectedApp({ session }: { session: Session }) {
   const filesError = useStore(session.explorer.store, (s) => s.error);
   const current = useStore(session.sync.store, (s) => s.path);
   const root = useStore(session.explorer.store, (s) => s.root) ?? connection.root;
+  const [drawer, setDrawer] = useState(false);
 
   const { status } = connection;
   let takeover = null;
@@ -78,17 +80,30 @@ function ConnectedApp({ session }: { session: Session }) {
           />
         ),
         edit: (
-          <EditorScreen
-            sync={session.sync}
-            tabs={session.tabs}
-            online={status === "online"}
-            project={root}
-            onRename={session.renameFile}
-            onDelete={session.deleteFile}
-            onBrowse={() => showView("files")}
-            onSwitch={(path) => session.openFile(path)}
-            onCloseTab={session.closeTab}
-          />
+          <>
+            <EditorScreen
+              sync={session.sync}
+              tabs={session.tabs}
+              online={status === "online"}
+              project={root}
+              onRename={session.renameFile}
+              onDelete={session.deleteFile}
+              onBrowse={() => showView("files")}
+              onSwitch={(path) => session.openFile(path)}
+              onCloseTab={session.closeTab}
+              onShowInTree={() => setDrawer(true)}
+            />
+            <DrawerScreen
+              explorer={session.explorer}
+              open={drawer}
+              current={current}
+              onClose={() => setDrawer(false)}
+              onOpen={(path) => session.openFile(path)}
+              onCreate={() => session.createFile()}
+              onCreateFolder={() => session.createFolder()}
+              onAction={session.fileAction}
+            />
+          </>
         ),
       }}
     />
