@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { normalizePath, validatePath } from "@/core/paths";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { extension, normalizePath, validatePath, withExtension } from "@/core/paths";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
+import { FileIcon } from "./FileIcon";
 import { Input } from "./Input";
+import styles from "./PathDialog.module.css";
 
 export interface PathDialogProps {
   open: boolean;
@@ -15,15 +17,18 @@ export interface PathDialogProps {
   select?: [number, number];
   /** Extra checks after the basic path rules; return a message or "". */
   validate?: (path: string) => string;
+  /** Extensions offered as chips under the field (New file); a tap sets the file's extension. */
+  types?: readonly string[];
   onSubmit: (path: string) => void;
   onCancel: () => void;
 }
 
 /** Asks for a project-relative file path (New file, Rename). */
-export function PathDialog({ open, title, submitLabel, initial, select, validate, onSubmit, onCancel }: PathDialogProps) {
+export function PathDialog({ open, title, submitLabel, initial, select, validate, types, onSubmit, onCancel }: PathDialogProps) {
   const [value, setValue] = useState(initial);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const caret = useRef<number | null>(null);
   const [lastOpen, setLastOpen] = useState(false);
 
   // Reset when it (re)opens, during render as React recommends for derived state.
@@ -44,6 +49,22 @@ export function PathDialog({ open, title, submitLabel, initial, select, validate
     el.setSelectionRange(start, end);
   }, [open, select]);
 
+  // After a type chip changed the value, put the caret back at the end of the name.
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (caret.current === null || !el) return;
+    el.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  }, [value]);
+
+  function pickType(ext: string) {
+    const [next, at] = withExtension(value, ext);
+    caret.current = at;
+    setValue(next);
+    if (error) setError("");
+    input.current?.focus();
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     const path = normalizePath(value);
@@ -55,6 +76,7 @@ export function PathDialog({ open, title, submitLabel, initial, select, validate
     onSubmit(path);
   }
 
+  const current = extension(value);
   return (
     <Dialog open={open} onClose={onCancel} title={title}>
       <form onSubmit={submit} noValidate>
@@ -70,6 +92,25 @@ export function PathDialog({ open, title, submitLabel, initial, select, validate
             if (error) setError("");
           }}
         />
+        {types && types.length > 0 && (
+          <div className={styles.types} role="group" aria-label="File type">
+            {types.map((ext) => (
+              <button
+                key={ext}
+                type="button"
+                className={styles.type}
+                aria-pressed={current === ext}
+                // Keep focus (and the phone keyboard) on the path field.
+                onPointerDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pickType(ext)}
+              >
+                <FileIcon path={`x.${ext}`} size={16} />
+                .{ext}
+              </button>
+            ))}
+          </div>
+        )}
         <div style={{ display: "flex", gap: "var(--space-5)", marginTop: "var(--space-9)" }}>
           <Button block onClick={onCancel}>Cancel</Button>
           <Button block variant="primary" type="submit">{submitLabel}</Button>

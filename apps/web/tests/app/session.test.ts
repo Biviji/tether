@@ -162,6 +162,16 @@ describe("session", () => {
     expect(vi.mocked(askForPath).mock.calls[0][0].validate?.("a.py")).toMatch(/already exists/);
   });
 
+  it("offers file types and asks for a name when only a type was picked", async () => {
+    const { session } = await connected();
+    vi.mocked(askForPath).mockResolvedValue(null);
+    await session.createFile();
+    const request = vi.mocked(askForPath).mock.calls[0][0];
+    expect(request.types).toContain("py");
+    expect(request.validate?.("leetcode/.py")).toBe("Add a name before .py.");
+    expect(request.validate?.(".env")).toBe("");
+  });
+
   it("renames the open file: pending edits under the old name first, new ones after renamed", async () => {
     vi.useFakeTimers();
     const { session, socket } = await connected();
