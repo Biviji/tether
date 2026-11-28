@@ -13,9 +13,11 @@ import { SplashScreen } from "@/features/connection/screens/SplashScreen";
 import { EditorScreen } from "@/features/editor/screens/EditorScreen";
 import { DrawerScreen } from "@/features/explorer/screens/DrawerScreen";
 import { FilesScreen } from "@/features/explorer/screens/FilesScreen";
+import { BranchesSheet } from "@/features/git/components/BranchesSheet";
 import { ConfirmPushSheet } from "@/features/git/components/ConfirmPushSheet";
 import { CommitScreen } from "@/features/git/screens/CommitScreen";
 import { DiffScreen } from "@/features/git/screens/DiffScreen";
+import { HistoryScreen } from "@/features/git/screens/HistoryScreen";
 import { GitScreen } from "@/features/git/screens/GitScreen";
 import { InstallSheet } from "@/features/install/components/InstallSheet";
 import { createInstallStore } from "@/features/install/store";
@@ -64,6 +66,8 @@ function ConnectedApp({ session }: { session: Session }) {
   const closeDiff = useCallback(() => setDiffPath(null), []);
   const [committing, setCommitting] = useState(false);
   const closeCommit = useCallback(() => setCommitting(false), []);
+  const [gitPanel, setGitPanel] = useState<"branches" | "history" | null>(null);
+  const closeGitPanel = useCallback(() => setGitPanel(null), []);
   const searchInput = useRef<HTMLInputElement>(null);
   const files = useStore(session.explorer.store, (s) => s.files);
   const openSearch = () => {
@@ -147,9 +151,20 @@ function ConnectedApp({ session }: { session: Session }) {
           ),
           git: (
             <>
-              <GitScreen git={session.git} online={status === "online"} onOpenDiff={setDiffPath} onCommit={() => setCommitting(true)} />
+              <GitScreen
+                git={session.git}
+                online={status === "online"}
+                onOpenDiff={setDiffPath}
+                onCommit={() => setCommitting(true)}
+                onBranches={() => setGitPanel("branches")}
+                onHistory={() => setGitPanel("history")}
+              />
               {diffPath && <DiffScreen git={session.git} path={diffPath} online={status === "online"} onClose={closeDiff} />}
               {committing && <CommitScreen git={session.git} online={status === "online"} onClose={closeCommit} />}
+              {gitPanel === "history" && <HistoryScreen git={session.git} onClose={closeGitPanel} />}
+              {gitPanel === "branches" && (
+                <BranchesSheet git={session.git} open online={status === "online"} onClose={closeGitPanel} />
+              )}
               <ConfirmPushSheet git={session.git} />
             </>
           ),

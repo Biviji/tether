@@ -7,6 +7,7 @@ import { FileIcon } from "@/components/FileIcon";
 import { toast } from "@/components/Toast";
 import { baseName, dirName } from "@/core/paths";
 import { useStore } from "@/core/store/createStore";
+import { ChevronDownIcon, ChevronRightIcon } from "@/design/icons";
 import type { GitStatus } from "../api";
 import { markOf, stageState } from "../changes";
 import { StageBox } from "../components/StageBox";
@@ -21,6 +22,10 @@ export interface GitScreenProps {
   onOpenDiff: (path: string) => void;
   /** Commit: opens the Commit screen with what is staged. */
   onCommit: () => void;
+  /** The branch name: opens the Branches sheet. */
+  onBranches: () => void;
+  /** Ahead / behind: opens History. */
+  onHistory: () => void;
 }
 
 const showError = (error: GitError) => toast(error.message, { tone: "danger" });
@@ -33,7 +38,7 @@ function tracking(status: GitStatus): string {
 }
 
 /** Board: Git. The project's changes with a staged checkbox each, the commit message, Push and Pull. */
-export function GitScreen({ git, online, onOpenDiff, onCommit }: GitScreenProps) {
+export function GitScreen({ git, online, onOpenDiff, onCommit, onBranches, onHistory }: GitScreenProps) {
   const { status, load, error, busy, message } = useStore(git.store);
   const messageId = useId();
 
@@ -69,10 +74,14 @@ export function GitScreen({ git, online, onOpenDiff, onCommit }: GitScreenProps)
   return (
     <section className={styles.screen} aria-label="Git" aria-busy={busy !== null}>
       <div className={styles.branch}>
-        <span>
+        <button type="button" className={styles.link} aria-label={`Branch ${status.branch ?? "detached"}, switch branch`} onClick={onBranches}>
           Branch <span className={styles.name}>{status.branch ?? `detached at ${status.head ?? "?"}`}</span>
-        </span>
-        <span>{tracking(status)}</span>
+          <ChevronDownIcon size={14} />
+        </button>
+        <button type="button" className={styles.link} aria-label={`${tracking(status)}, show history`} onClick={onHistory}>
+          {tracking(status)}
+          <ChevronRightIcon size={14} />
+        </button>
       </div>
 
       <div className={styles.heading}>
@@ -102,7 +111,7 @@ export function GitScreen({ git, online, onOpenDiff, onCommit }: GitScreenProps)
                   <span className={styles.dir}>{dirName(change.path)}</span>
                   <span className={styles.mark} data-tone={mark.tone} title={mark.label}>
                     <span aria-hidden="true">{mark.letter}</span>
-                    <span className={styles.hidden}>{mark.label}</span>
+                    <span className="visually-hidden">{mark.label}</span>
                   </span>
                 </button>
               </li>

@@ -2,13 +2,16 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/core/api/client";
-import type { Diff, GitApi, GitStatus } from "@/features/git/api";
+import type { Branch, Commit, Diff, GitApi, GitStatus } from "@/features/git/api";
 import { markOf, splitRows, stageState } from "@/features/git/changes";
+import { BranchesSheet, branchNote } from "@/features/git/components/BranchesSheet";
 import { ConfirmPushSheet } from "@/features/git/components/ConfirmPushSheet";
 import { CommitScreen } from "@/features/git/screens/CommitScreen";
 import { DiffScreen } from "@/features/git/screens/DiffScreen";
+import { HistoryScreen } from "@/features/git/screens/HistoryScreen";
 import { GitScreen } from "@/features/git/screens/GitScreen";
 import { NO_CONFIRM_KEY, createGitStore } from "@/features/git/store";
+import { ago } from "@/features/git/time";
 
 beforeEach(() => localStorage.clear());
 
@@ -57,8 +60,15 @@ function renderGit(api = fakeApi(), online = true) {
   const git = createGitStore(api);
   const onOpenDiff = vi.fn();
   const onCommit = vi.fn();
-  render(<><GitScreen git={git} online={online} onOpenDiff={onOpenDiff} onCommit={onCommit} /><ConfirmPushSheet git={git} /></>);
-  return { api, git, onOpenDiff, onCommit };
+  const onBranches = vi.fn();
+  const onHistory = vi.fn();
+  render(
+    <>
+      <GitScreen git={git} online={online} onOpenDiff={onOpenDiff} onCommit={onCommit} onBranches={onBranches} onHistory={onHistory} />
+      <ConfirmPushSheet git={git} />
+    </>,
+  );
+  return { api, git, onOpenDiff, onCommit, onBranches, onHistory };
 }
 
 describe("git changes", () => {
@@ -152,6 +162,14 @@ describe("Git screen", () => {
     renderGit(fakeApi({ status: vi.fn(async () => ({ ...STATUS, ahead: 0 })) }));
     expect(await screen.findByRole("button", { name: "Push" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Pull" })).toBeEnabled();
+  });
+
+  it("opens Branches from the branch and History from ahead / behind", async () => {
+    const { onBranches, onHistory } = renderGit();
+    await userEvent.click(await screen.findByRole("button", { name: "Branch main, switch branch" }));
+    expect(onBranches).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "2 ahead · 0 behind, show history" }));
+    expect(onHistory).toHaveBeenCalled();
   });
 
   it("pulls", async () => {
@@ -261,5 +279,115 @@ describe("Commit screen", () => {
     await renderCommit(fakeApi({ status: vi.fn(async () => ({ ...STATUS, remote: null, upstream: null })) }));
     expect(screen.queryByRole("button", { name: "Commit & push" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Commit only" })).toBeInTheDocument();
+  });
+});
+
+describe("relative times", () => {
+  const now = new Date(2026, 10, 28, 15, 0).getTime();
+  const at = (y: number, m: number, d: number, h = 12, min = 0) => new Date(y, m, d, h, min).toISOString();
+
+  it("says how long ago, then the date", () => {
+    expect(ago(new Date(now - 20_000).toISOString(), now)).toBe("just now");
+    expect(ago(new Date(now - 60_000).toISOString(), now)).toBe("a minute ago");
+    expect(ago(new Date(now - 5 * 60_000).toISOString(), now)).toBe("5 minutes ago");
+    expect(ago(at(2026, 10, 28, 13), now)).toBe("2 hours ago");
+    expect(ago(at(2026, 10, 27, 23), now)).toBe("yesterday");
+    expect(ago(at(2026, 10, 25), now)).toBe("3 days ago");
+    expect(ago(at(2026, 9, 12), now)).toBe("12 Oct");
+    expect(ago(at(2025, 9, 12), now)).toBe("12 Oct 2025");
+    expect(ago("not a date", now)).toBe("");
+  });
+});
+
+const BRANCHES: Branch[] = [
+  { name: "main", current: true, remote: false, upstream: "origin/main", ahead: 0, behind: 0, date: new Date().toISOString() },
+  { name: "feature/relay", current: false, remote: false, upstream: null, ahead: 3, behind: 0, date: "2026-01-01T00:00:00Z" },
+  { name: "origin/dev", current: false, remote: true, upstream: null, ahead: 0, behind: 0, date: "2026-01-01T00:00:00Z" },
+];
+
+describe("Branches sheet", () => {
+  async function renderBranches(api = fakeApi({ branches: vi.fn(async () => ({ current: "main", branches: BRANCHES })) })) {
+    const git = createGitStore(api);
+    await git.refresh();
+    const onClose = vi.fn();
+    render(<BranchesSheet git={git} open online onClose={onClose} />);
+    await screen.findByRole("list", { name: "Branches" });
+    return { api, onClose };
+  }
+
+  it("notes each branch", () => {
+    expect(BRANCHES.map((b) => branchNote(b))).toEqual(["Updated just now", "3 commits ahead", "Remote only"]);
+  });
+
+  it("lists the branches with the current one marked", async () => {
+    await renderBranches();
+    expect(screen.getByText("3 branches")).toBeInTheDocument();
+    const rows = within(screen.getByRole("list", { name: "Branches" })).getAllByRole("button");
+    expect(rows.map((r) => r.textContent)).toEqual(["mainUpdated just now", "feature/relay3 commits ahead", "origin/devRemote only"]);
+    expect(rows[0]).toHaveAttribute("aria-current", "true");
+  });
+
+  it("finds a branch by name", async () => {
+    await renderBranches();
+    await userEvent.type(screen.getByRole("searchbox", { name: "Find a branch" }), "DEV");
+    expect(within(screen.getByRole("list", { name: "Branches" })).getAllByRole("button")).toHaveLength(1);
+    await userEvent.type(screen.getByRole("searchbox"), "zzz");
+    expect(screen.getByText("No branch matches “DEVzzz”.")).toBeInTheDocument();
+  });
+
+  it("switches to another branch, or a remote one", async () => {
+    const { api, onClose } = await renderBranches();
+    await userEvent.click(screen.getByRole("button", { name: /origin\/dev/ }));
+    expect(api.checkout).toHaveBeenCalledWith("origin/dev", false);
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("just closes on the current branch", async () => {
+    const { api, onClose } = await renderBranches();
+    await userEvent.click(screen.getByRole("button", { name: /^main/ }));
+    expect(api.checkout).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("starts a new branch from the current one", async () => {
+    const { api } = await renderBranches();
+    await userEvent.click(screen.getByRole("button", { name: "New branch from main" }));
+    const name = screen.getByRole("textbox", { name: "Branch name" });
+    expect(name).toHaveFocus();
+    const create = screen.getByRole("button", { name: "Create branch" });
+    expect(create).toBeDisabled();
+    await userEvent.type(name, "fix two sum");
+    await userEvent.click(create);
+    expect(api.checkout).toHaveBeenCalledWith("fix-two-sum", true);
+  });
+});
+
+describe("History screen", () => {
+  const commit = (subject: string, pushed: boolean, mine = true): Commit => ({
+    hash: subject, short: subject.slice(0, 7), subject, author: "Them", mine, date: new Date().toISOString(), pushed,
+  });
+
+  it("shows the commits newest first, marking the ones not pushed yet", async () => {
+    const api = fakeApi({ log: vi.fn(async () => ({ commits: [commit("Add router", false), commit("Initial commit", true, false)] })) });
+    const git = createGitStore(api);
+    await git.refresh();
+    const onClose = vi.fn();
+    render(<HistoryScreen git={git} onClose={onClose} />);
+    const items = await screen.findAllByRole("listitem");
+    expect(items.map((li) => li.getAttribute("data-pushed"))).toEqual(["false", "true"]);
+    expect(items[0]).toHaveTextContent("Add router");
+    expect(items[0]).toHaveTextContent("You · just now · not pushed yet");
+    expect(items[1]).toHaveTextContent("Them · just now");
+    expect(screen.getByText("main")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Back to Git" }));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("says when there are no commits or the history can't load", async () => {
+    const { unmount } = render(<HistoryScreen git={createGitStore(fakeApi())} onClose={vi.fn()} />);
+    expect(await screen.findByText(/No commits yet/)).toBeInTheDocument();
+    unmount();
+    render(<HistoryScreen git={createGitStore(fakeApi({ log: vi.fn().mockRejectedValue(new Error("x")) }))} onClose={vi.fn()} />);
+    expect(await screen.findByText("Couldn't load the history.")).toBeInTheDocument();
   });
 });

@@ -20,6 +20,34 @@
   color: var(--color-muted);
 }
 
+/* Branch and ahead / behind open Branches and History; they stay text-like, as on the board. */
+.link {
+  all: unset;
+  min-width: 0;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.link svg {
+  flex: none;
+  color: var(--color-muted-2);
+}
+
+.link:active {
+  color: var(--color-text);
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--color-accent-3);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
 .name {
   font-weight: var(--weight-medium);
   color: var(--color-text);
@@ -125,15 +153,6 @@
 .mark[data-tone="deleted"] { color: var(--color-danger-2); }
 .mark[data-tone="renamed"] { color: var(--color-syntax-purple); }
 .mark[data-tone="conflicted"] { color: var(--color-accent-2); }
-
-.hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 
 .compose {
   padding: var(--space-7) var(--space-5) 0;

@@ -47,6 +47,16 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
   const explorer = createExplorerStore(deps.fetchListing ?? (() => fetchFiles(api)));
   const tabs = deps.tabs ?? createTabsStore();
   const git = createGitStore(deps.git ?? createGitApi(api));
+  // A checkout or pull changes the project's files: list them again. The open file's new text
+  // arrives as an "external" on the socket like any change on the PC.
+  let gitAt: string | null = null;
+  git.store.subscribe(() => {
+    const status = git.store.get().status;
+    if (!status) return;
+    const at = `${status.branch ?? ""}@${status.head ?? ""}`;
+    if (gitAt !== null && at !== gitAt && explorer.store.get().status === "ready") void loadFiles();
+    gitAt = at;
+  });
   let socket: Socket | null = null;
   const sync = createSyncStore({
     send: (message) => socket?.send(message) ?? false,

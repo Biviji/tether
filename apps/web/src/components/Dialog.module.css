@@ -49,6 +49,7 @@
 }
 
 .heading {
+  flex: 1;           /* the whole row, so a title can put something at its right end */
   min-width: 0;
 }
 

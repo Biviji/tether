@@ -388,3 +388,31 @@ describe("session", () => {
     await vi.waitFor(() => expect(session.explorer.store.get().files).toEqual(["x.py"]));
   });
 });
+
+describe("session and git", () => {
+  it("lists the files again after a checkout or pull moves HEAD", async () => {
+    const status = { repo: "tether", branch: "main", head: "aaaaaaa", upstream: null, ahead: 0, behind: 0, remote: null, default: true, files: [] };
+    const api = {
+      status: vi.fn(async () => status),
+      checkout: vi.fn(async () => ({ ...status, branch: "dev", head: "bbbbbbb" })),
+      log: vi.fn(async () => ({ commits: [] })),
+    };
+    let socket!: FakeSocket;
+    const listing = vi.fn(async () => ({ root: "tether", files: ["a.py"] }));
+    const session = createSession("tok", {
+      url: "ws://test",
+      fetchListing: listing,
+      createSocket: (options: SocketOptions) => (socket = new FakeSocket(options.handlers)),
+      tabs: createTabsStore(null),
+      git: api as never,
+    });
+    session.start();
+    await vi.waitFor(() => expect(session.explorer.store.get().status).toBe("ready"));
+    socket.open();
+    await session.git.refresh();
+    await session.git.refresh();                       // same HEAD: nothing to reload
+    expect(listing).toHaveBeenCalledTimes(1);
+    await session.git.checkout("dev");
+    await vi.waitFor(() => expect(listing).toHaveBeenCalledTimes(2));
+  });
+});

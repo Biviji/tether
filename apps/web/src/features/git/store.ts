@@ -122,11 +122,13 @@ export function createGitStore(api: GitApi, storage: KeyValue | null = browserSt
     });
   }
 
-  async function loadLog(): Promise<void> {
+  /** Resolves false when it failed: history is extra, so nothing else has to wait for it or fail with it. */
+  async function loadLog(): Promise<boolean> {
     try {
       store.set({ log: (await api.log(LOG_LIMIT)).commits });
+      return true;
     } catch {
-      // History is extra: the Git screen still works without it.
+      return false;
     }
   }
 
