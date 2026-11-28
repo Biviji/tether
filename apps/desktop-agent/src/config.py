@@ -7,6 +7,8 @@ command-line flags (see main.py) override the environment:
     TETHER_HOST         interface to listen on          (default 0.0.0.0)
     TETHER_PORT         port                            (default 8765)
     TETHER_TOKEN_FILE   where the secret link token is kept
+    TETHER_RULES_FILE   commands "always" allowed on the PC, per project
+    TETHER_RUN_TIMEOUT  seconds a run may take before it is stopped (default 1800)
     TETHER_WEB_DIR      folder of the phone app         (default apps/web/out, its static export)
 """
 from __future__ import annotations
@@ -20,6 +22,7 @@ AGENT_VERSION = "0.1.0"                                   # keep in step with py
 AGENT_DIR = Path(__file__).resolve().parent.parent        # apps/desktop-agent
 DEFAULT_WEB_DIR = AGENT_DIR.parent / "web" / "out"         # apps/web static export (npm run build)
 DEFAULT_TOKEN_FILE = Path.home() / ".remote-ide" / "token"
+DEFAULT_RULES_FILE = Path.home() / ".remote-ide" / "rules.json"
 
 DEFAULT_IGNORED_DIRS = frozenset({
     ".git", ".idea", ".vscode", ".venv", "venv", "env", "__pycache__", "node_modules",
@@ -34,6 +37,8 @@ class Settings:
     port: int = 8765
     web_dir: Path | None = None         # None: DEFAULT_WEB_DIR
     token_file: Path = DEFAULT_TOKEN_FILE
+    rules_file: Path = DEFAULT_RULES_FILE
+    run_timeout: float = 1800.0         # a forgotten dev server doesn't run forever
 
     ignored_dirs: frozenset[str] = field(default=DEFAULT_IGNORED_DIRS)
     max_file_bytes: int = 1_000_000     # don't stream huge or binary-ish files to a phone
@@ -51,6 +56,10 @@ class Settings:
             overrides["port"] = int(env["TETHER_PORT"])
         if "TETHER_TOKEN_FILE" in env:
             overrides["token_file"] = Path(env["TETHER_TOKEN_FILE"]).expanduser()
+        if "TETHER_RULES_FILE" in env:
+            overrides["rules_file"] = Path(env["TETHER_RULES_FILE"]).expanduser()
+        if "TETHER_RUN_TIMEOUT" in env:
+            overrides["run_timeout"] = float(env["TETHER_RUN_TIMEOUT"])
         if "TETHER_WEB_DIR" in env:
             overrides["web_dir"] = Path(env["TETHER_WEB_DIR"]).expanduser()
         return replace(settings, **overrides)
