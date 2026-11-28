@@ -6,6 +6,11 @@ import "./globals.css";
  * Add to Home Screen (there is no App Store app): the manifest names the app and its icons;
  * iOS reads apple-touch-icon and the apple-mobile-web-app tags instead. The icons are
  * full squares because iOS rounds the corners itself.
+ *
+ * The manifest has no start_url on purpose: the icon must open the address that was
+ * showing, /?t=<token>, because a home-screen app has storage of its own and the saved
+ * address is the only way the token reaches it (core/session/token.ts). start_url "/"
+ * made the icon open on "No computer linked yet".
  */
 export const metadata: Metadata = {
   title: "Tether",
