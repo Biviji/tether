@@ -26,3 +26,12 @@ export function markHomeScreenApp(): void {
   const ios = (navigator as Navigator & { standalone?: boolean }).standalone === true;
   document.documentElement.toggleAttribute("data-ios-app", ios);
 }
+
+/**
+ * iOS Safari in a normal tab, where Add to Home Screen would install Tether. navigator.standalone
+ * exists only on iOS: false in a tab, true once opened from the home screen.
+ */
+export function isIosBrowserTab(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return (navigator as Navigator & { standalone?: boolean }).standalone === false;
+}

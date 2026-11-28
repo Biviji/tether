@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { initToken } from "@/core/session/token";
 import { createStore, useStore } from "@/core/store/createStore";
-import { fitToVisualViewport, markHomeScreenApp } from "@/core/viewport";
+import { fitToVisualViewport, isIosBrowserTab, markHomeScreenApp } from "@/core/viewport";
 import { OfflineBanner } from "@/features/connection/components/OfflineBanner";
 import { StatusPill } from "@/features/connection/components/StatusPill";
 import { ConnectingScreen } from "@/features/connection/screens/ConnectingScreen";
@@ -13,6 +13,8 @@ import { SplashScreen } from "@/features/connection/screens/SplashScreen";
 import { EditorScreen } from "@/features/editor/screens/EditorScreen";
 import { DrawerScreen } from "@/features/explorer/screens/DrawerScreen";
 import { FilesScreen } from "@/features/explorer/screens/FilesScreen";
+import { InstallSheet } from "@/features/install/components/InstallSheet";
+import { createInstallStore } from "@/features/install/store";
 import { SearchScreen } from "@/features/search/screens/SearchScreen";
 import { createSession, type Session } from "./_session/session";
 import { AppShell } from "./_shell/AppShell";
@@ -62,6 +64,8 @@ function ConnectedApp({ session }: { session: Session }) {
     searchInput.current?.focus();
   };
   const closeSearch = useCallback(() => setSearching(false), []);
+  const [install] = useState(() => createInstallStore(isIosBrowserTab()));
+  const offerInstall = useStore(install.store, (s) => s.offer);
 
   const { status } = connection;
   let takeover = null;
@@ -78,61 +82,65 @@ function ConnectedApp({ session }: { session: Session }) {
   }
 
   return (
-    <AppShell
-      status={<StatusPill status={status} />}
-      takeover={takeover}
-      banner={status === "offline" ? <OfflineBanner retryAt={connection.retryAt} onRetry={session.retry} /> : null}
-      views={{
-        files: (
-          <>
-            <FilesScreen
-              explorer={session.explorer}
-              current={current}
-              onOpen={(path) => session.openFile(path)}
-              onCreate={(folder) => session.createFile(folder)}
-              onAction={session.fileAction}
-              onSearch={openSearch}
-            />
-            {searching && (
-              <SearchScreen
-                files={files}
-                inputRef={searchInput}
-                onOpen={(path) => {
-                  closeSearch();
-                  session.openFile(path);
-                }}
-                onCancel={closeSearch}
+    <>
+      <AppShell
+        status={<StatusPill status={status} />}
+        takeover={takeover}
+        banner={status === "offline" ? <OfflineBanner retryAt={connection.retryAt} onRetry={session.retry} /> : null}
+        views={{
+          files: (
+            <>
+              <FilesScreen
+                explorer={session.explorer}
+                current={current}
+                onOpen={(path) => session.openFile(path)}
+                onCreate={(folder) => session.createFile(folder)}
+                onAction={session.fileAction}
+                onSearch={openSearch}
               />
-            )}
-          </>
-        ),
-        edit: (
-          <>
-            <EditorScreen
-              sync={session.sync}
-              tabs={session.tabs}
-              online={status === "online"}
-              project={root}
-              onRename={session.renameFile}
-              onDelete={session.deleteFile}
-              onBrowse={() => showView("files")}
-              onSwitch={(path) => session.openFile(path)}
-              onCloseTab={session.closeTab}
-              onShowInTree={() => setDrawer(true)}
-            />
-            <DrawerScreen
-              explorer={session.explorer}
-              open={drawer}
-              current={current}
-              onClose={() => setDrawer(false)}
-              onOpen={(path) => session.openFile(path)}
-              onCreate={() => session.createFile()}
-              onCreateFolder={() => session.createFolder()}
-              onAction={session.fileAction}
-            />
-          </>
-        ),
-      }}
-    />
+              {searching && (
+                <SearchScreen
+                  files={files}
+                  inputRef={searchInput}
+                  onOpen={(path) => {
+                    closeSearch();
+                    session.openFile(path);
+                  }}
+                  onCancel={closeSearch}
+                />
+              )}
+            </>
+          ),
+          edit: (
+            <>
+              <EditorScreen
+                sync={session.sync}
+                tabs={session.tabs}
+                online={status === "online"}
+                project={root}
+                onRename={session.renameFile}
+                onDelete={session.deleteFile}
+                onBrowse={() => showView("files")}
+                onSwitch={(path) => session.openFile(path)}
+                onCloseTab={session.closeTab}
+                onShowInTree={() => setDrawer(true)}
+              />
+              <DrawerScreen
+                explorer={session.explorer}
+                open={drawer}
+                current={current}
+                onClose={() => setDrawer(false)}
+                onOpen={(path) => session.openFile(path)}
+                onCreate={() => session.createFile()}
+                onCreateFolder={() => session.createFolder()}
+                onAction={session.fileAction}
+              />
+            </>
+          ),
+        }}
+      />
+      {/* Only once the app is up, in a Safari tab (see features/install/store.ts). */}
+      <InstallSheet open={offerInstall && !takeover && status === "online"} onLater={install.later} onDone={install.done} />
+    </>
   );
 }
