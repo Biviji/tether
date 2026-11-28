@@ -18,10 +18,12 @@ export interface FileTreeProps {
   onOpen: (path: string) => void;
   onToggle: (folder: string) => void;
   onMenu: (path: string) => void;
+  /** Bump to flash the open file's row (after "show open file"). */
+  flash?: number;
 }
 
 /** Board: Files. Indent guides, chevrons, typed icons; the open file is highlighted. */
-export function FileTree({ rows, current, onOpen, onToggle, onMenu }: FileTreeProps) {
+export function FileTree({ rows, current, onOpen, onToggle, onMenu, flash = 0 }: FileTreeProps) {
   return (
     <ul className={styles.tree} role="tree" aria-label="Project files">
       {rows.map((row) =>
@@ -43,16 +45,25 @@ export function FileTree({ rows, current, onOpen, onToggle, onMenu }: FileTreePr
             </button>
           </li>
         ) : (
-          <FileRow key={`f:${row.path}`} row={row} selected={row.path === current} onOpen={onOpen} onMenu={onMenu} />
+          <FileRow
+            // A new key replays the flash animation on the open file's row.
+            key={`f:${row.path}:${row.path === current ? flash : 0}`}
+            row={row}
+            selected={row.path === current}
+            flash={flash > 0 && row.path === current}
+            onOpen={onOpen}
+            onMenu={onMenu}
+          />
         ),
       )}
     </ul>
   );
 }
 
-function FileRow({ row, selected, onOpen, onMenu }: {
+function FileRow({ row, selected, flash, onOpen, onMenu }: {
   row: Extract<TreeRow, { kind: "file" }>;
   selected: boolean;
+  flash: boolean;
   onOpen: (path: string) => void;
   onMenu: (path: string) => void;
 }) {
@@ -74,7 +85,7 @@ function FileRow({ row, selected, onOpen, onMenu }: {
       role="treeitem"
       aria-level={row.depth + 1}
       aria-selected={selected}
-      className={cx(styles.item, selected && styles.selected)}
+      className={cx(styles.item, selected && styles.selected, flash && styles.flash)}
       style={depthStyle(row.depth)}
     >
       <button

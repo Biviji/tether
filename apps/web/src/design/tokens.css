@@ -245,6 +245,7 @@
   /* ---- Motion ---- */
   --duration-fast: 0.15s;
   --duration-base: 0.25s;
+  --duration-flash: 0.9s;           /* a tree row flashing after "show open file" */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   /* ---- Textures (the "glass" look) ---- */

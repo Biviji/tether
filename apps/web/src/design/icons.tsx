@@ -131,6 +131,12 @@ export const CollapseIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const ExpandIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M6.5 6.5L10 3.5l3.5 3M6.5 13.5L10 16.5l3.5-3M4 10h12" />
+  </Icon>
+);
+
 export const MoreIcon = (p: IconProps) => (
   <Icon strokeWidth={2.4} {...p}>
     <path d="M5 10h.01M10 10h.01M15 10h.01" />

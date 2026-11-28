@@ -28,6 +28,23 @@
   background: var(--color-accent-a14);
 }
 
+.flash::before {
+  animation: row-flash var(--duration-flash) var(--ease-out);
+}
+
+@keyframes row-flash {
+  0%,
+  35% {
+    background: var(--color-accent-a45);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash::before {
+    animation: none;
+  }
+}
+
 .item:has(> .row:active)::before {
   background: var(--color-card);
 }

@@ -17,6 +17,11 @@ export interface ExplorerState {
   unauthorized: boolean;
   query: string;
   open: ReadonlySet<string>;
+  /**
+   * The folders that were open before the last tree button (focus on a file, collapse all),
+   * so tapping it again puts them back. Opening or closing a folder by hand forgets it.
+   */
+  undo: { kind: "focus"; path: string; open: ReadonlySet<string> } | { kind: "collapse"; open: ReadonlySet<string> } | null;
 }
 
 const sorted = (files: Iterable<string>) => [...new Set(files)].sort();
@@ -30,6 +35,7 @@ export function createExplorerStore(fetchListing: () => Promise<FileListing>) {
     unauthorized: false,
     query: "",
     open: new Set(),
+    undo: null,
   });
   let loads = 0;
 
@@ -83,15 +89,42 @@ export function createExplorerStore(fetchListing: () => Promise<FileListing>) {
         const open = new Set(s.open);
         if (open.has(path)) open.delete(path);
         else open.add(path);
-        return { open };
+        return { open, undo: null };
       });
     },
 
-    collapseAll: () => store.set({ open: new Set() }),
+    collapseAll: () => store.set({ open: new Set(), undo: null }),
+
+    /**
+     * Collapse all, or (when nothing is open) unfold again: the folders open before the last
+     * collapse, or every folder if there is nothing to go back to.
+     */
+    toggleCollapse() {
+      const { open, undo, files } = store.get();
+      if (open.size > 0) store.set({ open: new Set(), undo: { kind: "collapse", open } });
+      else if (undo?.kind === "collapse") store.set({ open: undo.open, undo: null });
+      else store.set({ open: new Set(files.flatMap(ancestors)), undo: null });
+    },
+
+    /**
+     * Show only the way to `path`: no search, every other folder folded. Tapping it again for
+     * the same file puts the folders back. Returns true when it focused (the screen then
+     * scrolls to the row), false when it put them back.
+     */
+    focusFile(path: string): boolean {
+      const { open, undo } = store.get();
+      if (undo?.kind === "focus" && undo.path === path) {
+        store.set({ open: undo.open, undo: null });
+        return false;
+      }
+      store.set({ query: "", open: new Set(ancestors(path)), undo: { kind: "focus", path, open } });
+      return true;
+    },
 
     /** Open every folder above `path`, so the file is visible in the tree. */
     reveal(path: string) {
-      store.set((s) => ({ open: new Set([...s.open, ...ancestors(path)]) }));
+      const missing = ancestors(path).filter((dir) => !store.get().open.has(dir));
+      if (missing.length) store.set((s) => ({ open: new Set([...s.open, ...missing]), undo: null }));
     },
   };
 }
