@@ -102,6 +102,12 @@ class ExportWebTest(HttpCase):
         self.assertEqual(status, 404)
         self.assertNotEqual(body, PAGE)
 
+    def test_an_unknown_api_call_is_a_404_not_the_page(self) -> None:
+        # A newer phone app calling something this agent lacks must be told so, not get HTML.
+        status, _, body = self.get(f"/api/does-not-exist?t={TOKEN}")
+        self.assertEqual(status, 404)
+        self.assertNotEqual(body, PAGE)
+
     def test_assets_cant_reach_outside_the_build(self) -> None:
         self.assertIn(self.get("/../desktop-agent/src/main.py")[0], {403, 404})
         self.assertIn(self.get("/_next/../../main.py")[0], {403, 404})
