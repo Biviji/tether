@@ -1,8 +1,9 @@
 import { EditorSelection, EditorState, Transaction } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
 import {
-  caretPosition, complete, duplicateLine, fromPC, moveCaret, outdent, smartBackspaceOf, smartEnter, straightQuotes,
-  typeChar, type Command,
+  INDENT, caretPosition, complete, duplicateLine, fromPC, indent, insert, moveCaret, outdent, run, smartBackspace,
+  smartBackspaceOf, smartEnter, straightQuotes, typeChar, type Command,
 } from "@/features/editor/commands";
 
 /** An editor state with the text and the caret (or selection) at the given offsets. */
@@ -121,5 +122,37 @@ describe("editing rules", () => {
   it("reports line and column", () => {
     expect(caretPosition(state("ab\ncde", 5))).toEqual({ line: 2, column: 3 });
     expect(caretPosition(state("", 0))).toEqual({ line: 1, column: 1 });
+  });
+
+  it("Tab inserts one indent level, replacing a selection", () => {
+    expect(caretAt(press(state("x"), indent))).toBe(`x${INDENT}|`);
+    expect(caretAt(press(state("a bad b", 2, 5), indent))).toBe(`a ${INDENT}| b`);
+    expect(caretAt(press(state("ab", 1), insert("->")))).toBe("a->|b");
+  });
+
+  it("outdent does nothing on a line without indent", () => {
+    expect(outdent(state("x = 1", 2))).toBeNull();
+  });
+
+  it("smart backspace as a command is the same as its plain form", () => {
+    const s = state("    ");
+    expect(smartBackspace(s)).toEqual(smartBackspaceOf(s).spec);
+  });
+
+  it("stops the caret at the start and end of the file", () => {
+    expect(caretAt(press(state("ab", 0), moveCaret("left")))).toBe("|ab");
+    expect(caretAt(press(state("ab"), moveCaret("right")))).toBe("ab|");
+    expect(caretAt(press(state("ab\ncd", 1), moveCaret("up")))).toBe("|ab\ncd");
+    expect(caretAt(press(state("ab\ncd", 4), moveCaret("down")))).toBe("ab\ncd|");
+    expect(caretAt(press(state("abcdef", 1), moveCaret("right", 3)))).toBe("abcd|ef");
+  });
+
+  it("runs a command on a live editor and says whether it did anything", () => {
+    const view = new EditorView({ state: state("x"), parent: document.body });
+    expect(run(view, typeChar("("))).toBe(true);
+    expect(view.state.doc.toString()).toBe("x()");
+    expect(run(view, outdent)).toBe(false);                     // nothing to outdent
+    expect(view.state.doc.toString()).toBe("x()");
+    view.destroy();
   });
 });
