@@ -1,15 +1,19 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/core/api/client";
 import type { Diff, GitApi, GitStatus } from "@/features/git/api";
 import { markOf, splitRows, stageState } from "@/features/git/changes";
+import { ConfirmPushSheet } from "@/features/git/components/ConfirmPushSheet";
+import { CommitScreen } from "@/features/git/screens/CommitScreen";
 import { DiffScreen } from "@/features/git/screens/DiffScreen";
 import { GitScreen } from "@/features/git/screens/GitScreen";
-import { createGitStore } from "@/features/git/store";
+import { NO_CONFIRM_KEY, createGitStore } from "@/features/git/store";
+
+beforeEach(() => localStorage.clear());
 
 const STATUS: GitStatus = {
-  repo: "tether", branch: "main", head: "a41c9e2", upstream: "origin/main", ahead: 0, behind: 0,
+  repo: "tether", branch: "main", head: "a41c9e2", upstream: "origin/main", ahead: 2, behind: 0,
   remote: "origin", default: true,
   files: [
     { path: "apps/desktop-agent/agent.py", staged: "modified", unstaged: null },
@@ -52,8 +56,9 @@ function fakeApi(overrides: Partial<GitApi> = {}): GitApi {
 function renderGit(api = fakeApi(), online = true) {
   const git = createGitStore(api);
   const onOpenDiff = vi.fn();
-  render(<GitScreen git={git} online={online} onOpenDiff={onOpenDiff} />);
-  return { api, git, onOpenDiff };
+  const onCommit = vi.fn();
+  render(<><GitScreen git={git} online={online} onOpenDiff={onOpenDiff} onCommit={onCommit} /><ConfirmPushSheet git={git} /></>);
+  return { api, git, onOpenDiff, onCommit };
 }
 
 describe("git changes", () => {
@@ -82,7 +87,7 @@ describe("Git screen", () => {
     renderGit();
     const list = await screen.findByRole("list", { name: "Changes" });
     expect(screen.getByText("main")).toBeInTheDocument();
-    expect(screen.getByText("0 ahead · 0 behind")).toBeInTheDocument();
+    expect(screen.getByText("2 ahead · 0 behind")).toBeInTheDocument();
     expect(screen.getByText("3 files")).toBeInTheDocument();
     const boxes = within(list).getAllByRole("checkbox");
     expect(boxes.map((b) => b.getAttribute("aria-checked"))).toEqual(["true", "false", "mixed"]);
@@ -106,22 +111,52 @@ describe("Git screen", () => {
     expect(onOpenDiff).toHaveBeenCalledWith("src/router.py");
   });
 
-  it("commits the staged files once there is a message", async () => {
-    const { api, git } = renderGit();
-    const commit = await screen.findByRole("button", { name: "Commit 2 files" });
-    expect(commit).toBeDisabled();
-    await userEvent.type(screen.getByLabelText("Commit message"), "Add router");
-    expect(commit).toBeEnabled();
-    await userEvent.click(commit);
-    expect(api.commit).toHaveBeenCalledWith("Add router");
-    await waitFor(() => expect(git.store.get().message).toBe(""));
+  it("opens Commit with the staged files, keeping the message", async () => {
+    const { git, onCommit } = renderGit();
+    await userEvent.type(await screen.findByLabelText("Commit message"), "Add router");
+    expect(git.store.get().message).toBe("Add router");
+    await userEvent.click(await screen.findByRole("button", { name: "Commit 2 files" }));
+    expect(onCommit).toHaveBeenCalled();
   });
 
-  it("pushes and pulls, and not while offline", async () => {
+  it("asks before pushing, then pushes", async () => {
     const { api } = renderGit();
     await userEvent.click(await screen.findByRole("button", { name: "Push" }));
-    expect(api.push).toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Pull" }));
+    expect(api.push).not.toHaveBeenCalled();
+    const sheet = screen.getByRole("dialog", { name: "Push to main?" });
+    expect(sheet).toHaveTextContent("origin/main");
+    expect(sheet).toHaveTextContent("2 ahead");
+    expect(sheet).toHaveTextContent("main is your default branch");
+    await userEvent.click(within(sheet).getByRole("button", { name: "Push to main" }));
+    expect(api.push).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("cancels a push, and stops asking once told not to", async () => {
+    const { api } = renderGit();
+    await userEvent.click(await screen.findByRole("button", { name: "Push" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(api.push).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Push" }));
+    await userEvent.click(screen.getByRole("switch", { name: "Do not ask again for this repo" }));
+    await userEvent.click(screen.getByRole("button", { name: "Push to main" }));
+    expect(JSON.parse(localStorage.getItem(NO_CONFIRM_KEY) ?? "[]")).toEqual(["tether"]);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Push" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("button", { name: "Push" }));
+    expect(api.push).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("has nothing to push when the upstream has every commit", async () => {
+    renderGit(fakeApi({ status: vi.fn(async () => ({ ...STATUS, ahead: 0 })) }));
+    expect(await screen.findByRole("button", { name: "Push" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Pull" })).toBeEnabled();
+  });
+
+  it("pulls", async () => {
+    const { api } = renderGit();
+    await userEvent.click(await screen.findByRole("button", { name: "Pull" }));
     expect(api.pull).toHaveBeenCalled();
   });
 
@@ -176,5 +211,55 @@ describe("Diff screen", () => {
     expect(api.stage).toHaveBeenCalledWith(["apps/desktop-agent/agent.py"], false);
     await userEvent.click(screen.getByRole("button", { name: "Back to changes" }));
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe("Commit screen", () => {
+  async function renderCommit(api = fakeApi()) {
+    const git = createGitStore(api);
+    await git.refresh();
+    const onClose = vi.fn();
+    render(<><CommitScreen git={git} online onClose={onClose} /><ConfirmPushSheet git={git} /></>);
+    return { api, git, onClose };
+  }
+
+  it("lists what will be committed", async () => {
+    await renderCommit();
+    const list = screen.getByRole("list", { name: "Staged · 2 files" });
+    expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["agent.pyM", "README.mdM"]);
+    expect(screen.getByText("main")).toBeInTheDocument();
+  });
+
+  it("needs a message, then commits only", async () => {
+    const { api, git, onClose } = await renderCommit();
+    const only = screen.getByRole("button", { name: "Commit only" });
+    expect(only).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("Message"), "Add router");
+    await userEvent.click(only);
+    expect(api.commit).toHaveBeenCalledWith("Add router");
+    expect(onClose).toHaveBeenCalled();
+    expect(api.push).not.toHaveBeenCalled();
+    expect(git.store.get().message).toBe("");
+  });
+
+  it("commits and then asks to push", async () => {
+    const { api } = await renderCommit();
+    await userEvent.type(screen.getByLabelText("Message"), "Add router");
+    await userEvent.click(screen.getByRole("button", { name: "Commit & push" }));
+    expect(api.commit).toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole("button", { name: "Push to main" }));
+    expect(api.push).toHaveBeenCalled();
+  });
+
+  it("leaves a file out of the commit", async () => {
+    const { api } = await renderCommit();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Leave out agent.py" }));
+    expect(api.stage).toHaveBeenCalledWith(["apps/desktop-agent/agent.py"], false);
+  });
+
+  it("offers only Commit without a remote", async () => {
+    await renderCommit(fakeApi({ status: vi.fn(async () => ({ ...STATUS, remote: null, upstream: null })) }));
+    expect(screen.queryByRole("button", { name: "Commit & push" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Commit only" })).toBeInTheDocument();
   });
 });

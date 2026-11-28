@@ -29,9 +29,33 @@ export interface GitState {
   log: Commit[] | null;
   /** The last push, for the Pushed screen. */
   pushed: PushResult | null;
+  /** The Confirm push sheet is open. */
+  confirming: boolean;
 }
 
 export const LOG_LIMIT = 50;
+
+/** Repositories whose pushes go without the Confirm sheet ("Do not ask again"), on this phone. */
+export const NO_CONFIRM_KEY = "tether.git.pushWithoutAsking";
+
+type KeyValue = Pick<Storage, "getItem" | "setItem">;
+
+function browserStorage(): KeyValue | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function readNoConfirm(storage: KeyValue | null): string[] {
+  try {
+    const value: unknown = JSON.parse(storage?.getItem(NO_CONFIRM_KEY) ?? "[]");
+    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 export function toGitError(err: unknown): GitError {
   if (err instanceof ApiError) return { code: err.code, message: err.message };
@@ -43,10 +67,12 @@ export const isStaged = (change: Change) => change.staged !== null && change.uns
 
 export const stagedFiles = (status: GitStatus | null) => status?.files.filter((c) => c.staged !== null) ?? [];
 
-export function createGitStore(api: GitApi) {
+export function createGitStore(api: GitApi, storage: KeyValue | null = browserStorage()) {
   const store = createStore<GitState>({
     status: null, load: "idle", error: null, busy: null, message: "", branches: null, log: null, pushed: null,
+    confirming: false,
   });
+  const noConfirm = new Set(readNoConfirm(storage));
   let loads = 0;
 
   /** Run one action: refuses while another runs, and turns failures into GitErrors. */
@@ -83,6 +109,19 @@ export function createGitStore(api: GitApi) {
     });
   }
 
+  /** Whether Push asks first (board Confirm), unless "Do not ask again" was set for this repo. */
+  const asksBeforePush = () => !noConfirm.has(store.get().status?.repo ?? "");
+
+  function push(): Promise<PushResult> {
+    return run("push", async () => {
+      const pushed = await api.push();
+      store.set({ pushed });
+      await refresh();
+      void loadLog();
+      return pushed;
+    });
+  }
+
   async function loadLog(): Promise<void> {
     try {
       store.set({ log: (await api.log(LOG_LIMIT)).commits });
@@ -116,15 +155,35 @@ export function createGitStore(api: GitApi) {
       });
     },
 
-    push(): Promise<PushResult> {
-      return run("push", async () => {
-        const pushed = await api.push();
-        store.set({ pushed });
-        await refresh();
-        void loadLog();
-        return pushed;
-      });
+    push,
+
+    asksBeforePush,
+
+    /** Push, or open the Confirm sheet first: resolves with null when it asked. */
+    requestPush(): Promise<PushResult | null> {
+      if (asksBeforePush()) {
+        store.set({ confirming: true });
+        return Promise.resolve(null);
+      }
+      return push();
     },
+
+    /** "Push to …" on the Confirm sheet. */
+    confirmPush(dontAskAgain: boolean): Promise<PushResult> {
+      store.set({ confirming: false });
+      const repo = store.get().status?.repo;
+      if (dontAskAgain && repo) {
+        noConfirm.add(repo);
+        try {
+          storage?.setItem(NO_CONFIRM_KEY, JSON.stringify([...noConfirm]));
+        } catch {
+          // Full or blocked: it asks again next time, which is harmless.
+        }
+      }
+      return push();
+    },
+
+    cancelPush: () => store.set({ confirming: false }),
 
     pull(): Promise<PullResult> {
       return run("pull", async () => {

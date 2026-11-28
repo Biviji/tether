@@ -1,0 +1,153 @@
+/* Board: Commit (back + title, STAGED list, MESSAGE, "On branch main → origin", two buttons). */
+
+.screen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  /* Over the bottom bar too: the board has none, and the buttons sit where it was. */
+  z-index: calc(var(--z-nav) + 1);
+  max-width: var(--size-app-max);
+  height: var(--app-height, 100dvh);
+  margin: 0 auto;
+  padding: var(--safe-top-bar) 0 var(--safe-bottom-bar);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
+}
+
+.header {
+  height: var(--size-header);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-sheet-title);
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--space-5);
+}
+
+.section {
+  display: block;
+  margin: var(--space-8) var(--space-3) var(--space-4);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-nav);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-muted-2);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  height: var(--size-menu-row);
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin-bottom: var(--space-4);
+  padding: 0 var(--space-7);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border-soft);
+}
+
+.file {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-code);
+  font-size: var(--font-size-code);
+  color: var(--color-text);
+}
+
+.mark {
+  flex: none;
+  font-family: var(--font-code);
+  font-size: var(--font-size-small);
+  font-weight: var(--weight-medium);
+}
+
+.mark[data-tone="modified"] { color: var(--color-accent-2); }
+.mark[data-tone="added"] { color: var(--color-ok); }
+.mark[data-tone="deleted"] { color: var(--color-danger-2); }
+.mark[data-tone="renamed"] { color: var(--color-syntax-purple); }
+.mark[data-tone="conflicted"] { color: var(--color-accent-2); }
+
+.empty {
+  margin: 0;
+  padding: var(--space-8);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  color: var(--color-muted);
+}
+
+.message {
+  all: unset;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--size-commit-message);
+  padding: var(--space-7);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-input);
+  line-height: 1.4;
+  color: var(--color-text);
+  caret-color: var(--color-accent-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message:focus {
+  box-shadow: inset 0 0 0 1px var(--color-accent-a45);
+}
+
+.message::placeholder {
+  color: var(--color-muted);
+}
+
+.where {
+  margin: var(--space-4) var(--space-3) 0;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-small);
+  color: var(--color-muted);
+}
+
+.where code {
+  font-family: var(--font-code);
+  color: var(--color-accent-3);
+}
+
+.actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}

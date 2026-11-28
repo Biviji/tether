@@ -10,6 +10,7 @@ import { useStore } from "@/core/store/createStore";
 import type { GitStatus } from "../api";
 import { markOf, stageState } from "../changes";
 import { StageBox } from "../components/StageBox";
+import { plural, pulledMessage, pushedMessage } from "../feedback";
 import { stagedFiles, type GitError, type GitStore } from "../store";
 import styles from "./GitScreen.module.css";
 
@@ -18,9 +19,9 @@ export interface GitScreenProps {
   /** Actions need the PC; reading the last status doesn't. */
   online: boolean;
   onOpenDiff: (path: string) => void;
+  /** Commit: opens the Commit screen with what is staged. */
+  onCommit: () => void;
 }
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 const showError = (error: GitError) => toast(error.message, { tone: "danger" });
 
@@ -32,7 +33,7 @@ function tracking(status: GitStatus): string {
 }
 
 /** Board: Git. The project's changes with a staged checkbox each, the commit message, Push and Pull. */
-export function GitScreen({ git, online, onOpenDiff }: GitScreenProps) {
+export function GitScreen({ git, online, onOpenDiff, onCommit }: GitScreenProps) {
   const { status, load, error, busy, message } = useStore(git.store);
   const messageId = useId();
 
@@ -58,19 +59,12 @@ export function GitScreen({ git, online, onOpenDiff }: GitScreenProps) {
 
   const staged = stagedFiles(status).length;
   const canAct = online && busy === null;
+  // With an upstream, git knows exactly what would go: nothing ahead means nothing to push.
+  const nothingToPush = !!status.upstream && status.ahead === 0;
 
-  const commit = () =>
-    git.commit().then((c) => toast(`Committed ${c.short}`, { tone: "ok" }), showError);
-  const push = () =>
-    git.push().then(
-      (r) => toast(r.commits ? `Pushed ${plural(r.commits, "commit")} to ${r.target}` : `${r.target} is up to date`, { tone: "ok" }),
-      showError,
-    );
-  const pull = () =>
-    git.pull().then(
-      (r) => toast(r.commits ? `Pulled ${plural(r.commits, "commit")} from ${r.target}` : "Already up to date", { tone: "ok" }),
-      showError,
-    );
+  // Null: the Confirm sheet is asking first, and reports the push itself.
+  const push = () => git.requestPush().then((r) => r && toast(pushedMessage(r), { tone: "ok" }), showError);
+  const pull = () => git.pull().then((r) => toast(pulledMessage(r), { tone: "ok" }), showError);
 
   return (
     <section className={styles.screen} aria-label="Git" aria-busy={busy !== null}>
@@ -135,13 +129,13 @@ export function GitScreen({ git, online, onOpenDiff }: GitScreenProps) {
           variant="primary"
           size="large"
           block
-          disabled={!canAct || staged === 0 || message.trim() === ""}
-          onClick={commit}
+          disabled={!canAct || staged === 0}
+          onClick={onCommit}
         >
-          {busy === "commit" ? "Committing…" : staged ? `Commit ${plural(staged, "file")}` : "Commit"}
+          {staged ? `Commit ${plural(staged, "file")}` : "Commit"}
         </Button>
         <div className={styles.pair}>
-          <Button block disabled={!canAct || !status.remote} onClick={push}>
+          <Button block disabled={!canAct || !status.remote || nothingToPush} onClick={push}>
             {busy === "push" ? "Pushing…" : "Push"}
           </Button>
           <Button block disabled={!canAct || !status.remote} onClick={pull}>

@@ -1,0 +1,69 @@
+/* Board: Confirm (facts card, default-branch warning, "Do not ask again" toggle). */
+
+.facts {
+  margin: 0;
+  padding: 0 var(--space-7);
+  border-radius: var(--radius-card);
+  background: var(--color-sunken);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.fact {
+  height: var(--size-row);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding: var(--space-1) 0;
+  font-size: var(--font-size-ui);
+}
+
+.fact + .fact {
+  box-shadow: inset 0 1px 0 var(--color-border);
+}
+
+.fact dt {
+  font-family: var(--font-ui);
+  color: var(--color-muted);
+}
+
+.fact dd {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-code);
+  color: var(--color-text);
+}
+
+.warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-5);
+  margin: var(--space-6) 0 0;
+  padding: var(--space-6) var(--space-7);
+  border-radius: var(--radius-button);
+  background: var(--color-accent-tile);
+  box-shadow: inset 0 0 0 1px var(--color-accent-a28);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  line-height: 1.4;
+  color: var(--color-accent-ink);
+}
+
+.warning svg {
+  flex: none;
+  color: var(--color-accent-2);
+}
+
+.remember {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin-top: var(--space-7);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  color: var(--color-text-soft);
+  cursor: pointer;
+}
