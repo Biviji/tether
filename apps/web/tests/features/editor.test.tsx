@@ -5,12 +5,17 @@ import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { EditorScreen } from "@/features/editor/screens/EditorScreen";
 import { createSyncStore } from "@/features/editor/store";
+import { createTabsStore } from "@/features/editor/tabs";
 
 describe("Editor screen", () => {
   function setup() {
     const sync = createSyncStore({ send: () => true, isReady: () => true });
-    const props = { sync, online: true, project: "tether", onRename: vi.fn(), onDelete: vi.fn(), onBrowse: vi.fn() };
-    return { sync, props };
+    const tabs = createTabsStore(null);
+    const props = {
+      sync, tabs, online: true, project: "tether",
+      onRename: vi.fn(), onDelete: vi.fn(), onBrowse: vi.fn(), onSwitch: vi.fn(), onCloseTab: vi.fn(),
+    };
+    return { sync, tabs, props };
   }
   const code = () => screen.getByRole("textbox", { name: "File contents" });
   const editor = () => EditorView.findFromDOM(code())!;
@@ -28,6 +33,46 @@ describe("Editor screen", () => {
     const { props } = setup();
     render(<EditorScreen {...props} />);
     await userEvent.click(screen.getByRole("button", { name: "Browse files" }));
+    expect(props.onBrowse).toHaveBeenCalled();
+  });
+
+  it("shows the open files as tabs, and all of them as cards", async () => {
+    const { sync, tabs, props } = setup();
+    tabs.open("a.py", null);
+    tabs.open("leetcode/two_sum.py", "a.py");
+    tabs.remember("a.py", "x = 1\ny = 2\n");
+    sync.startSession("leetcode/two_sum.py");
+    act(() => sync.replaceText("class Solution:\n"));
+    render(<EditorScreen {...props} />);
+
+    const strip = screen.getByRole("tablist", { name: "Open files" });
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["a.py", "two_sum.py"]);
+    expect(screen.getByRole("tab", { selected: true })).toHaveTextContent("two_sum.py");
+    await userEvent.click(screen.getByRole("tab", { name: "a.py" }));
+    expect(props.onSwitch).toHaveBeenCalledWith("a.py");
+
+    typeOnHardware("#");
+    expect(strip.querySelector("[aria-label='not saved yet']")).not.toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "All open files (2)" }));
+    const overview = screen.getByRole("region", { name: "Open files" });
+    expect(overview).toHaveTextContent("2 open");
+    expect(overview).toHaveTextContent("x = 1");                  // remembered preview
+    expect(overview).toHaveTextContent("#class Solution:");       // the live text of the open file
+    await userEvent.click(screen.getByRole("button", { name: "Close a.py" }));
+    expect(props.onCloseTab).toHaveBeenCalledWith("a.py");
+    await userEvent.click(screen.getByRole("button", { name: "a.py" }));
+    expect(props.onSwitch).toHaveBeenLastCalledWith("a.py");
+    expect(screen.queryByRole("region", { name: "Open files" })).toBeNull();
+    expect(code()).toBeInTheDocument();                           // the editor stayed
+  });
+
+  it("shows the open files when none is showing, and New tab browses", async () => {
+    const { tabs, props } = setup();
+    tabs.open("a.py", null);
+    render(<EditorScreen {...props} />);
+    expect(screen.queryByRole("button", { name: "Back to the editor" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "New tab" }));
     expect(props.onBrowse).toHaveBeenCalled();
   });
 
@@ -190,7 +235,7 @@ describe("Editor screen", () => {
     const sync = createSyncStore({ send, isReady: () => true });
     sync.startSession("a.py");
     act(() => sync.replaceText(""));
-    render(<EditorScreen sync={sync} online project={null} onRename={vi.fn()} onDelete={vi.fn()} onBrowse={vi.fn()} />);
+    render(<EditorScreen {...setup().props} sync={sync} project={null} />);
     typeOnHardware("x");
     fireEvent.pointerDown(screen.getByRole("button", { name: "Save" }));
     expect(send).toHaveBeenCalledWith({ type: "write", path: "a.py", content: "x", seq: 1 });

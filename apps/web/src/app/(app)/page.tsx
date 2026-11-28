@@ -80,11 +80,14 @@ function ConnectedApp({ session }: { session: Session }) {
         edit: (
           <EditorScreen
             sync={session.sync}
+            tabs={session.tabs}
             online={status === "online"}
             project={root}
             onRename={session.renameFile}
             onDelete={session.deleteFile}
             onBrowse={() => showView("files")}
+            onSwitch={(path) => session.openFile(path)}
+            onCloseTab={session.closeTab}
           />
         ),
       }}
