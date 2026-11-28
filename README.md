@@ -1,14 +1,16 @@
-# Tether (v0.1)
+# Tether
 
-Type code on your phone and it appears live in the file open in PyCharm on your PC.
-Edits you make in PyCharm flow back to the phone.
+Edit the code on your PC from your phone: type on the phone and it appears live in the file open
+in PyCharm; edits you make in PyCharm flow back to the phone. When both sides change the file at
+once, the agent merges the edits instead of letting one overwrite the other.
 
 ```
 phone (Safari)  ──Wi-Fi / WebSocket──▶  desktop agent (Python)  ──writes──▶  project folder  ◀── PyCharm reloads it
 ```
 
-v0.1 needs no PyCharm plugin. PyCharm already watches your project folder and reloads
-files that change on disk; the agent edits those files directly.
+There is no PyCharm plugin and no App Store app. PyCharm already watches your project folder and
+reloads files that change on disk, so the agent edits those files directly; the phone app is a web
+app the agent serves, which you add to your home screen.
 
 ## Run it
 
@@ -27,10 +29,24 @@ no local changes; otherwise, or when offline, it warns and starts the version yo
 Skip the check with `-NoUpdate`, or update without starting with `.\scripts\update.ps1`.
 
 1. The terminal prints a link and a QR code. Scan it with your iPhone camera (phone and PC on the same Wi-Fi).
-2. In Safari: Share → Add to Home Screen, so it opens like an app.
+2. Install it: in Safari tap **Share → Add to Home Screen → Add**. The app shows these steps the first
+   time. From then on it opens from its icon, full screen and without the address bar.
 3. Open the same file in PyCharm and on the phone, then type on the phone.
 
-On the phone you can open, create, rename (✎) and delete (🗑) files, with live sync both ways.
+## On the phone
+- **Editor:** syntax highlighting for Python, JavaScript, TypeScript, Java, Go, JSON and Markdown,
+  with Tether's own keyboard (code keys, letters, suggestions from the file) instead of the phone's.
+  Enter keeps the indent, Tab and backspace work by indent level, brackets and quotes close themselves.
+- **Files:** the project tree with create (pick the file type), new folder, rename, copy path and delete;
+  "show open file" and collapse / expand all.
+- **Tabs and drawer:** open files stay as tabs; the tree slides over the editor without leaving it.
+- **Search:** find files by name. Searching inside files comes later.
+- **Sync:** every edit reaches the PC as you type. Edits on both sides are merged line by line; lines
+  changed on both sides are kept from both, between conflict markers.
+
+The installed app needs the PC to be reachable when it opens. Opening it offline (with the Offline
+screen instead of a Safari error) needs HTTPS, which comes with remote access in v0.5.
+
 More options, tests and conventions: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## If it doesn't connect
@@ -63,9 +79,9 @@ tether/
 │   └── web/                    # phone app: Next.js + TypeScript, a static export the agent serves
 │       ├── src/
 │       │   ├── app/            #   the page, app shell and cross-feature flows
-│       │   ├── features/       #   connection, explorer, editor (keyboard, suggestions)
+│       │   ├── features/       #   connection, explorer, editor (keyboard, suggestions), search, install
 │       │   ├── components/     #   shared UI from the design boards
-│       │   ├── core/           #   socket, api, token, stores, paths
+│       │   ├── core/           #   socket, api, token, stores, paths, file search
 │       │   └── design/         #   tokens.css, icons, fonts
 │       └── tests/              #   Vitest + React Testing Library
 ├── packages/protocol/          # the phone ↔ agent contract: PROTOCOL.md, events.schema.json, openapi.yaml
@@ -81,7 +97,7 @@ relay) will go: [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTU
 | Version | Feature |
 |---|---|
 | v0.1 ✓ | Phone → file in PyCharm, plus PC → phone updates for the open file; create, rename and delete files |
-| v0.2 | Proper two-way merge when both sides edit at once |
+| v0.2 (in progress) | The new phone app: real editor, tabs, drawer, search, install to the home screen; two-way merge when both sides edit at once |
 | v0.3 | Git status, diff, commit and push buttons |
 | v0.4 | Run the file and tests, stream output to the phone |
 | v0.5 | Reach the PC from anywhere (Tailscale) |
