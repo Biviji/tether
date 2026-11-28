@@ -57,4 +57,22 @@ describe("tabs store", () => {
     tabs.open("a", null);
     expect(tabs.store.get().paths).toEqual(["a"]);
   });
+
+  it("forgets tabs of files that are gone, with their previews", () => {
+    const tabs = createTabsStore(memory().storage);
+    tabs.open("a.py", null);
+    tabs.open("b.py", "a.py");
+    tabs.remember("b.py", "x = 1");
+    tabs.keepOnly(["a.py"]);
+    expect(tabs.store.get().paths).toEqual(["a.py"]);
+    expect(tabs.store.get().previews).toEqual({});
+  });
+
+  it("ignores previews and renames for files that aren't tabs", () => {
+    const tabs = createTabsStore(memory().storage);
+    tabs.open("a.py", null);
+    tabs.remember("z.py", "text");
+    tabs.rename("z.py", "y.py");
+    expect(tabs.store.get()).toEqual({ paths: ["a.py"], previews: {} });
+  });
 });
