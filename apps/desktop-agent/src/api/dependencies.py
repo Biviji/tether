@@ -16,6 +16,7 @@ from modules.connections.service import ConnectionRegistry
 from modules.files.service import FileService
 from modules.git.service import GitService
 from modules.sync.service import SyncService
+from modules.terminal.service import TerminalService
 
 
 @dataclass(frozen=True)
@@ -26,6 +27,7 @@ class Services:
     sync: SyncService
     connections: ConnectionRegistry
     git: GitService
+    terminal: TerminalService
 
 
 def get_services(conn: HTTPConnection) -> Services:

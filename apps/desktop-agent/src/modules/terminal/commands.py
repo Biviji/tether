@@ -59,6 +59,14 @@ class Planner:
             raise NotFoundError(f"No such folder: {rel}")
         return path
 
+    def in_project(self, path: Path) -> bool:
+        """Whether `path` is a file of the project the phone may run (not outside, not excluded)."""
+        try:
+            self.paths.resolve(os.path.relpath(path, self.root))
+        except (ValidationError, ValueError):     # ValueError: another drive on Windows
+            return False
+        return True
+
     def label(self, cwd: Path) -> str:
         return "." if cwd == self.root else self.paths.relative(cwd)
 

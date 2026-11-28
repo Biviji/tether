@@ -242,4 +242,6 @@ The agent remembers the last 50 runs until it restarts.
   `done`, `reason` and `code` as in `run.exit`.
 
 A phone that reconnects during a run gets the output so far from `run.get` and then keeps the
-`run.output` chunks whose `at` is past what it has.
+`run.output` chunks whose `at` is past what it has. A phone on a link too slow for the output
+misses chunks instead of falling ever further behind: `at` then skips ahead of what it has, and it
+fetches the rest the same way.
