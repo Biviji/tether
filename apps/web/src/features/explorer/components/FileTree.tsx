@@ -8,6 +8,9 @@ import styles from "./FileTree.module.css";
 
 const LONG_PRESS_MS = 500;
 
+/** Lets the CSS start a row highlight after its indent guides. */
+const depthStyle = (depth: number) => ({ "--depth": depth }) as CSSProperties;
+
 export interface FileTreeProps {
   rows: TreeRow[];
   /** The file open in the editor, highlighted. */
@@ -23,7 +26,15 @@ export function FileTree({ rows, current, onOpen, onToggle, onMenu }: FileTreePr
     <ul className={styles.tree} role="tree" aria-label="Project files">
       {rows.map((row) =>
         row.kind === "dir" ? (
-          <li key={`d:${row.path}`} role="treeitem" aria-expanded={row.open} aria-selected={false} aria-level={row.depth + 1}>
+          <li
+            key={`d:${row.path}`}
+            role="treeitem"
+            aria-expanded={row.open}
+            aria-selected={false}
+            aria-level={row.depth + 1}
+            className={styles.item}
+            style={depthStyle(row.depth)}
+          >
             <button type="button" className={styles.row} onClick={() => onToggle(row.path)}>
               <Guides depth={row.depth} />
               <span className={styles.chevron} aria-hidden="true">{row.open ? "▾" : "▸"}</span>
@@ -63,8 +74,8 @@ function FileRow({ row, selected, onOpen, onMenu }: {
       role="treeitem"
       aria-level={row.depth + 1}
       aria-selected={selected}
-      className={cx(styles.fileItem, selected && styles.selected)}
-      style={{ "--depth": row.depth } as CSSProperties}
+      className={cx(styles.item, selected && styles.selected)}
+      style={depthStyle(row.depth)}
     >
       <button
         type="button"
