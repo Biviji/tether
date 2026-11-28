@@ -1,4 +1,5 @@
-import { baseName, dirName } from "@/core/paths";
+import { baseName } from "@/core/paths";
+import { MAX_FILE_MATCHES, matchFiles } from "@/core/search/files";
 
 /**
  * Turns the flat file list from the agent into the rows the Files tree shows.
@@ -14,7 +15,7 @@ interface Dir {
   files: string[];
 }
 
-export const MAX_SEARCH_RESULTS = 300;     // keep the list fast on big projects
+export const MAX_SEARCH_RESULTS = MAX_FILE_MATCHES;
 
 function buildTree(files: readonly string[]): Dir {
   const root: Dir = { dirs: new Map(), files: [] };
@@ -56,20 +57,12 @@ export function visibleRows(files: readonly string[], open: ReadonlySet<string>)
 
 /** Search: matching files as a flat list with their folder, best matches (name hits) first. */
 export function searchRows(files: readonly string[], query: string, limit = MAX_SEARCH_RESULTS): TreeRow[] {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return [];
-  const inName: string[] = [];
-  const inPath: string[] = [];
-  for (const path of files) {
-    if (baseName(path).toLowerCase().includes(needle)) inName.push(path);
-    else if (path.toLowerCase().includes(needle)) inPath.push(path);
-  }
-  return [...inName, ...inPath].slice(0, limit).map((path) => ({
+  return matchFiles(files, query, limit).map((match) => ({
     kind: "file" as const,
-    path,
-    name: baseName(path),
+    path: match.path,
+    name: match.name,
     depth: 0,
-    dir: dirName(path) || "/",
+    dir: match.dir || "/",
   }));
 }
 
