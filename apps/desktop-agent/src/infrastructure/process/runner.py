@@ -98,6 +98,8 @@ class Process:
                     self._emit(text)
         except (OSError, ValueError):             # the pipe was closed under us
             pass
+        finally:
+            out.close()
         tail = decode.decode(b"", final=True)
         if tail:
             self._emit(tail)
