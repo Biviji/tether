@@ -14,8 +14,18 @@
   border-radius: var(--space-4);
 }
 
-.selected {
+/* The highlight starts after the indent guides, so the folder lines run through unbroken. */
+.selected::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 calc(var(--space-3) + var(--depth, 0) * var(--size-tree-indent));
+  border-radius: var(--space-4);
   background: var(--color-accent-a14);
+  pointer-events: none;
+}
+
+.selected > * {
+  position: relative;
 }
 
 .row {

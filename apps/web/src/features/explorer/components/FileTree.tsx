@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type CSSProperties } from "react";
 import { cx } from "@/components/cx";
 import { FileIcon, FolderIcon } from "@/components/FileIcon";
 import { IconButton } from "@/components/IconButton";
@@ -59,7 +59,13 @@ function FileRow({ row, selected, onOpen, onMenu }: {
   };
 
   return (
-    <li role="treeitem" aria-level={row.depth + 1} aria-selected={selected} className={cx(styles.fileItem, selected && styles.selected)}>
+    <li
+      role="treeitem"
+      aria-level={row.depth + 1}
+      aria-selected={selected}
+      className={cx(styles.fileItem, selected && styles.selected)}
+      style={{ "--depth": row.depth } as CSSProperties}
+    >
       <button
         type="button"
         className={styles.row}
