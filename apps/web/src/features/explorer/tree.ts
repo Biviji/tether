@@ -73,6 +73,11 @@ export function searchRows(files: readonly string[], query: string, limit = MAX_
   }));
 }
 
+/** What the tree shows: search results while there is a query, otherwise the open folders. */
+export function treeRows(files: readonly string[], open: ReadonlySet<string>, query: string): TreeRow[] {
+  return query.trim() ? searchRows(files, query) : visibleRows(files, open);
+}
+
 /** Every folder that contains `path`, outermost first: open these to reveal it. */
 export function ancestors(path: string): string[] {
   const parts = path.split("/").slice(0, -1);
