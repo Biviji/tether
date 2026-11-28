@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, createApiClient } from "@/core/api/client";
+import { ApiError, OUTDATED_AGENT, createApiClient } from "@/core/api/client";
 
 function respond(status: number, body: unknown = {}) {
-  return vi.fn<typeof fetch>().mockImplementation(async () => new Response(JSON.stringify(body), { status }));
+  return vi.fn<typeof fetch>().mockImplementation(
+    async () => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }),
+  );
 }
 
 describe("api client", () => {
@@ -49,6 +51,13 @@ describe("api client", () => {
   it("says offline when the PC can't be reached", async () => {
     const api = createApiClient(() => "x", vi.fn<typeof fetch>().mockRejectedValue(new TypeError("Failed to fetch")));
     await expect(api.postJson("/api/git/pull")).rejects.toMatchObject({ code: "offline" });
+  });
+
+  it("says the agent is out of date when it doesn't know the call", async () => {
+    const page = vi.fn<typeof fetch>().mockResolvedValue(new Response("<!doctype html>", { status: 200, headers: { "Content-Type": "text/html" } }));
+    await expect(createApiClient(() => "x", page).getJson("/api/git/status")).rejects.toMatchObject({ code: "outdated", message: OUTDATED_AGENT });
+    const missing = vi.fn<typeof fetch>().mockResolvedValue(new Response("Not Found", { status: 404 }));
+    await expect(createApiClient(() => "x", missing).getJson("/api/git/status")).rejects.toMatchObject({ code: "outdated" });
   });
 
   it("posts JSON with the token in the query", async () => {

@@ -38,6 +38,9 @@ async function agentError(response: Response): Promise<{ code: string; message: 
   return null;
 }
 
+/** An agent older than this app: it doesn't know the call, or answered it with the page. */
+export const OUTDATED_AGENT = "The Tether agent on your PC is older than this app. Restart it to update.";
+
 export function createApiClient(getToken: () => string | null, fetcher: typeof fetch = (...a) => fetch(...a)): ApiClient {
   async function call<T>(path: string, init: RequestInit): Promise<T> {
     const separator = path.includes("?") ? "&" : "?";
@@ -51,9 +54,13 @@ export function createApiClient(getToken: () => string | null, fetcher: typeof f
     if (!response.ok) {
       if (response.status === 403) throw new ApiError(403, "This link has expired");
       const error = await agentError(response);
-      throw error
-        ? new ApiError(response.status, error.message, error.code)
-        : new ApiError(response.status, `PC refused (${response.status})`);
+      if (error) throw new ApiError(response.status, error.message, error.code);
+      if (response.status === 404) throw new ApiError(404, OUTDATED_AGENT, "outdated");
+      throw new ApiError(response.status, `PC refused (${response.status})`);
+    }
+    if (!(response.headers.get("Content-Type") ?? "").includes("json")) {
+      // Before 0.4 the agent served the page for any path it didn't know, /api ones included.
+      throw new ApiError(response.status, OUTDATED_AGENT, "outdated");
     }
     return (await response.json()) as T;
   }
