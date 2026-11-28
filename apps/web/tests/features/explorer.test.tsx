@@ -126,15 +126,18 @@ describe("explorer store", () => {
     expect(explorer.store.get().undo).toBeNull();
   });
 
-  it("focuses on a file, and a second tap puts the folders back", async () => {
+  it("locates a file: clears the search and opens only the folders above it", async () => {
     const explorer = createExplorerStore(async () => ({ root: "p", files: FILES }));
     await explorer.load();
+    explorer.collapseAll();
+    explorer.toggleFolder("apps");
+    explorer.toggleFolder("apps/web");
     explorer.setQuery("readme");
-    expect(explorer.focusFile("apps/agent/main.py")).toBe(true);
-    expect(openFolders(explorer)).toEqual(["apps", "apps/agent"]);
+    explorer.locate("apps/agent/main.py");
+    expect(openFolders(explorer)).toEqual(["apps", "apps/agent", "apps/web"]);   // nothing folded
     expect(explorer.store.get().query).toBe("");
-    expect(explorer.focusFile("apps/agent/main.py")).toBe(false);
-    expect(openFolders(explorer)).toEqual(["apps", "apps/agent", "apps/web", "apps/web/src"]);
+    explorer.locate("apps/agent/main.py");                                      // same again, no toggle
+    expect(openFolders(explorer)).toEqual(["apps", "apps/agent", "apps/web"]);
   });
 });
 
@@ -183,18 +186,16 @@ describe("Files screen", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
-  it("shows only the open file's folders, flashes its row, and undoes on a second tap", async () => {
+  it("shows the open file: unfolds to it and flashes its row, on every tap", async () => {
     await renderFiles();
+    await userEvent.click(screen.getByRole("button", { name: "Collapse all" }));
     const target = screen.getByRole("button", { name: "Show open file in tree" });
     await userEvent.click(target);
     const tree = screen.getByRole("tree");
     expect(within(tree).getByRole("treeitem", { selected: true })).toHaveClass(/flash/);
-    expect(within(tree).queryByRole("button", { name: "a.ts" })).not.toBeInTheDocument();   // apps/web folded
-    const undo = screen.getByRole("button", { name: "Unfold folders again" });
-    expect(undo).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(undo);
-    expect(within(tree).getByRole("button", { name: "a.ts" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Show open file in tree" })).toHaveAttribute("aria-pressed", "false");
+    expect(within(tree).queryByRole("button", { name: "a.ts" })).not.toBeInTheDocument();   // apps/web was folded, stays so
+    await userEvent.click(target);
+    expect(within(tree).getByRole("treeitem", { selected: true })).toHaveTextContent("main.py");   // still shown
   });
 
   it("switches between Collapse all and Expand all", async () => {

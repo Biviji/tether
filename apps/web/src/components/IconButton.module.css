@@ -47,11 +47,6 @@
   transform: translateY(1px);
 }
 
-/* A toggle that is on (e.g. Files: showing only the open file), so a tap turns it off. */
-.tile[aria-pressed="true"] {
-  color: var(--color-accent-3);
-}
-
 .plain {
   width: var(--size-row);
   height: var(--size-row);

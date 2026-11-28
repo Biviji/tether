@@ -26,14 +26,13 @@ export interface FilesScreenProps {
 export function FilesScreen({ explorer, current, onOpen, onCreate, onAction }: FilesScreenProps) {
   const state = useStore(explorer.store);
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  /** Which file "show open file" last flashed, and a counter that replays it. */
+  /** Which file "Show open file" last flashed, and a counter that replays it. */
   const [flashed, setFlashed] = useState({ path: "", n: 0 });
   const flash = flashed.path === current ? flashed.n : 0;
   const list = useRef<HTMLDivElement>(null);
-  const focused = state.undo?.kind === "focus" && state.undo.path === current;
   const anyOpen = state.open.size > 0;
 
-  // After "show open file": bring its row to the middle of the list (it also flashes).
+  // After "Show open file": bring its row to the middle of the list (it also flashes).
   useEffect(() => {
     if (!flash) return;
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "center", behavior: "smooth" });
@@ -48,11 +47,12 @@ export function FilesScreen({ explorer, current, onOpen, onCreate, onAction }: F
       <div className={styles.toolbar}>
         <SearchField value={state.query} onChange={explorer.setQuery} />
         <IconButton
-          label={focused ? "Unfold folders again" : "Show open file in tree"}
-          aria-pressed={focused}
+          label="Show open file in tree"
           disabled={!current}
           onClick={() => {
-            if (current && explorer.focusFile(current)) setFlashed((f) => ({ path: current, n: f.n + 1 }));
+            if (!current) return;
+            explorer.locate(current);
+            setFlashed((f) => ({ path: current, n: f.n + 1 }));
           }}
         >
           <TargetIcon />
