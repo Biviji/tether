@@ -38,6 +38,12 @@ a {
   outline-offset: 2px;
 }
 
+/* Focus rings only for keyboard users (core/inputMode.ts): iOS draws them after taps and on
+   things the app focuses by itself. Text fields keep their own focus border. */
+:root:not([data-input="key"]) :focus-visible {
+  outline: none;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

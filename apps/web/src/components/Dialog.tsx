@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { lastInput } from "@/core/inputMode";
 import styles from "./Dialog.module.css";
 
 export interface DialogProps {
@@ -13,17 +14,6 @@ export interface DialogProps {
   actions?: ReactNode;
   /** Shown left of the title, e.g. the file's tile in the file menu. */
   leading?: ReactNode;
-}
-
-/**
- * Whether the last input was a tap or a key. After a tap the sheet itself takes the focus:
- * iOS draws the focus ring on whatever gets it, so its first item looked selected. After a
- * key, the first item takes it as before, so keyboard users land on something.
- */
-let lastInput: "pointer" | "key" = "key";
-if (typeof document !== "undefined") {
-  document.addEventListener("pointerdown", () => (lastInput = "pointer"), true);
-  document.addEventListener("keydown", () => (lastInput = "key"), true);
 }
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -46,7 +36,9 @@ export function Dialog({ open, onClose, title, description, children, actions, l
     if (!open) return;
     const before = document.activeElement as HTMLElement | null;
     const node = sheet.current;
-    const first = lastInput === "key" ? node?.querySelector<HTMLElement>(FOCUSABLE) : null;
+    // Keyboard users land on the first item; after a tap (or when nothing was pressed, e.g. the
+    // Install sheet opening by itself) the sheet takes the focus, so no item looks selected.
+    const first = lastInput() === "key" ? node?.querySelector<HTMLElement>(FOCUSABLE) : null;
     (first ?? node)?.focus();
 
     function onKey(event: KeyboardEvent) {
