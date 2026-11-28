@@ -38,6 +38,26 @@ describe("api client", () => {
 
   it("reports other refusals with their status", async () => {
     const api = createApiClient(() => "x", respond(500));
-    await expect(api.getJson("/api/files")).rejects.toMatchObject({ status: 500, message: "PC refused (500)" });
+    await expect(api.getJson("/api/files")).rejects.toMatchObject({ status: 500, code: "error", message: "PC refused (500)" });
+  });
+
+  it("passes on the agent's code and message", async () => {
+    const api = createApiClient(() => "x", respond(409, { code: "rejected", message: "Pull first, then push." }));
+    await expect(api.postJson("/api/git/push")).rejects.toMatchObject({ status: 409, code: "rejected", message: "Pull first, then push." });
+  });
+
+  it("says offline when the PC can't be reached", async () => {
+    const api = createApiClient(() => "x", vi.fn<typeof fetch>().mockRejectedValue(new TypeError("Failed to fetch")));
+    await expect(api.postJson("/api/git/pull")).rejects.toMatchObject({ code: "offline" });
+  });
+
+  it("posts JSON with the token in the query", async () => {
+    const fetcher = respond(200, { ok: 1 });
+    const api = createApiClient(() => "x", fetcher);
+    await expect(api.postJson("/api/git/stage", { paths: ["a.py"] })).resolves.toEqual({ ok: 1 });
+    const [url, init] = fetcher.mock.calls[0];
+    expect(url).toBe("/api/git/stage?t=x");
+    expect(init).toMatchObject({ method: "POST", cache: "no-store", body: '{"paths":["a.py"]}' });
+    expect(new Headers(init?.headers).get("Content-Type")).toBe("application/json");
   });
 });

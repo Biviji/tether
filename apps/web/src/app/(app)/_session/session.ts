@@ -9,6 +9,8 @@ import { fetchFiles, type FileListing } from "@/features/explorer/api";
 import type { FileAction } from "@/features/explorer/components/FileMenu";
 import { createExplorerStore } from "@/features/explorer/store";
 import { createSyncStore } from "@/features/editor/store";
+import { createGitApi, type GitApi } from "@/features/git/api";
+import { createGitStore } from "@/features/git/store";
 import { createTabsStore } from "@/features/editor/tabs";
 import { askForPath, askToConfirm, cancelDialogs } from "../_shell/dialogs";
 import { showView } from "../_shell/navigation";
@@ -20,6 +22,7 @@ import { showView } from "../_shell/navigation";
  *
  *   socket ──messages──▶ session ──▶ editor sync store   (text + write ordering)
  *                           │──────▶ tabs store           (open files)
+ *                           │──────▶ git store            (over HTTP, not the socket)
  *                           │──────▶ explorer store       (file list)
  *                           └──────▶ connection store     (status pill, screens)
  */
@@ -33,6 +36,7 @@ export interface SessionDeps {
   /** For tests: a fake socket and file listing. */
   createSocket?: (options: SocketOptions) => Socket;
   fetchListing?: () => Promise<FileListing>;
+  git?: GitApi;
   tabs?: ReturnType<typeof createTabsStore>;
   url?: string;
 }
@@ -42,6 +46,7 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
   const connection = createConnectionStore();
   const explorer = createExplorerStore(deps.fetchListing ?? (() => fetchFiles(api)));
   const tabs = deps.tabs ?? createTabsStore();
+  const git = createGitStore(deps.git ?? createGitApi(api));
   let socket: Socket | null = null;
   const sync = createSyncStore({
     send: (message) => socket?.send(message) ?? false,
@@ -363,6 +368,7 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     explorer,
     sync,
     tabs,
+    git,
     start,
     stop() {
       cancelDialogs();
