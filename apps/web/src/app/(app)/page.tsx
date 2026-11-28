@@ -13,6 +13,8 @@ import { SplashScreen } from "@/features/connection/screens/SplashScreen";
 import { EditorScreen } from "@/features/editor/screens/EditorScreen";
 import { DrawerScreen } from "@/features/explorer/screens/DrawerScreen";
 import { FilesScreen } from "@/features/explorer/screens/FilesScreen";
+import { DiffScreen } from "@/features/git/screens/DiffScreen";
+import { GitScreen } from "@/features/git/screens/GitScreen";
 import { InstallSheet } from "@/features/install/components/InstallSheet";
 import { createInstallStore } from "@/features/install/store";
 import { SearchScreen } from "@/features/search/screens/SearchScreen";
@@ -56,6 +58,8 @@ function ConnectedApp({ session }: { session: Session }) {
   const root = useStore(session.explorer.store, (s) => s.root) ?? connection.root;
   const [drawer, setDrawer] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [diffPath, setDiffPath] = useState<string | null>(null);
+  const closeDiff = useCallback(() => setDiffPath(null), []);
   const searchInput = useRef<HTMLInputElement>(null);
   const files = useStore(session.explorer.store, (s) => s.files);
   const openSearch = () => {
@@ -135,6 +139,12 @@ function ConnectedApp({ session }: { session: Session }) {
                 onCreateFolder={() => session.createFolder()}
                 onAction={session.fileAction}
               />
+            </>
+          ),
+          git: (
+            <>
+              <GitScreen git={session.git} online={status === "online"} onOpenDiff={setDiffPath} />
+              {diffPath && <DiffScreen git={session.git} path={diffPath} online={status === "online"} onClose={closeDiff} />}
             </>
           ),
         }}

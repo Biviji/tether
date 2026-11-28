@@ -156,6 +156,12 @@ export const CloseIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const ChevronUpIcon = (p: IconProps) => (
+  <Icon strokeWidth={2.2} {...p}>
+    <path d="M4.5 12.5l5.5-5 5.5 5" />
+  </Icon>
+);
+
 export const ChevronLeftIcon = (p: IconProps) => (
   <Icon strokeWidth={2} {...p}>
     <path d="M12 4.5L6.5 10l5.5 5.5" />

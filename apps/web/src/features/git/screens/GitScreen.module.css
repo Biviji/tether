@@ -1,0 +1,183 @@
+/* Board: Git (branch line, Changes with .row items, Commit message, Commit / Push / Pull). */
+
+.screen {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: var(--space-8);
+  box-sizing: border-box;
+}
+
+.branch {
+  height: var(--size-bar);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding: 0 var(--space-8);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  color: var(--color-muted);
+}
+
+.name {
+  font-weight: var(--weight-medium);
+  color: var(--color-text);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-8);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-soft);
+}
+
+.count {
+  color: var(--color-accent-3);
+}
+
+.clean {
+  margin: var(--space-4) var(--space-5) 0;
+  padding: var(--space-8);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  color: var(--color-muted);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  height: var(--size-menu-row);
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin: 0 var(--space-5) var(--space-3);
+  padding-left: var(--space-7);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+}
+
+/* The rest of the row opens the diff. */
+.open {
+  all: unset;
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding-right: var(--space-7);
+  border-radius: 0 var(--radius-button) var(--radius-button) 0;
+  font-family: var(--font-ui);
+  cursor: pointer;
+}
+
+.open:active {
+  background: var(--color-card);
+}
+
+.open:focus-visible {
+  outline: 2px solid var(--color-accent-3);
+  outline-offset: -2px;
+}
+
+.file {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-label);
+  color: var(--color-text);
+}
+
+.dir {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-size: var(--font-size-small);
+  color: var(--color-muted);
+}
+
+.mark {
+  flex: none;
+  min-width: 1ch;
+  font-size: var(--font-size-label);
+  font-weight: var(--weight-bold);
+  text-align: center;
+}
+
+.mark[data-tone="modified"] { color: var(--color-syntax-function); }
+.mark[data-tone="added"] { color: var(--color-ok); }
+.mark[data-tone="deleted"] { color: var(--color-danger-2); }
+.mark[data-tone="renamed"] { color: var(--color-syntax-purple); }
+.mark[data-tone="conflicted"] { color: var(--color-accent-2); }
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.compose {
+  padding: var(--space-7) var(--space-5) 0;
+}
+
+.label {
+  display: block;
+  margin: 0 var(--space-3) var(--space-4);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-soft);
+}
+
+.message {
+  all: unset;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--size-commit-message);
+  padding: var(--space-7);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-input);   /* the size of the app's other fields */
+  line-height: 1.4;
+  color: var(--color-text);
+  caret-color: var(--color-accent-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message::placeholder {
+  color: var(--color-muted);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-5);
+}
+
+.pair {
+  display: flex;
+  gap: var(--space-4);
+}
