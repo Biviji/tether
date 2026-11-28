@@ -14,6 +14,7 @@ from config import Settings
 from modules.auth.service import AuthService
 from modules.connections.service import ConnectionRegistry
 from modules.files.service import FileService
+from modules.git.service import GitService
 from modules.sync.service import SyncService
 
 
@@ -24,6 +25,7 @@ class Services:
     files: FileService
     sync: SyncService
     connections: ConnectionRegistry
+    git: GitService
 
 
 def get_services(conn: HTTPConnection) -> Services:
