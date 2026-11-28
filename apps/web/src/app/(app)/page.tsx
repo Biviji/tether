@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { initToken } from "@/core/session/token";
 import { createStore, useStore } from "@/core/store/createStore";
-import { fitToVisualViewport } from "@/core/viewport";
+import { fitToVisualViewport, markHomeScreenApp } from "@/core/viewport";
 import { OfflineBanner } from "@/features/connection/components/OfflineBanner";
 import { StatusPill } from "@/features/connection/components/StatusPill";
 import { ConnectingScreen } from "@/features/connection/screens/ConnectingScreen";
@@ -22,6 +22,7 @@ export default function AppPage() {
   const session = useStore(running, (s) => s.session);
 
   useEffect(() => {
+    markHomeScreenApp();
     const stopFitting = fitToVisualViewport();
     const s = createSession(initToken());
     s.start();

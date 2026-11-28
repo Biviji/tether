@@ -268,8 +268,9 @@
 
   /* ---- Safe areas (notch, home indicator) ---- */
   --safe-top: env(safe-area-inset-top, 0px);
-  /* Since iOS 26 a home-screen app gets a soft system blur behind the status bar that fades
-     out a little below it. Keep the header clear of that fade. */
+  /* Recent iOS versions blur the top of a home-screen app, below the status bar too (about
+     32-40px, measured on a screenshot and reported by others; Apple doesn't document it).
+     A page can't switch it off, so the header starts lower there. */
   --status-blur-gap: 0px;
   --safe-top-bar: calc(var(--safe-top) + var(--status-blur-gap));
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -279,8 +280,7 @@
   --safe-bottom-bar: max(0px, calc(var(--safe-bottom) - var(--home-indicator-overlap)));
 }
 
-@media (display-mode: standalone) {
-  :root {
-    --status-blur-gap: 10px;
-  }
+/* Set by markHomeScreenApp() (core/viewport.ts): iOS only, opened from the home screen. */
+:root[data-ios-app] {
+  --status-blur-gap: 28px;
 }
