@@ -23,14 +23,15 @@ class SyncSessionTest(TempProjectCase):
 
     def test_hello_names_the_protocol_agent_and_project(self) -> None:
         self.assertEqual(self.session.hello(),
-                         {"type": "hello", "protocol": "0.2", "agent": "test", "root": self.root.name})
+                         {"type": "hello", "protocol": "0.3", "agent": "test", "root": self.root.name})
 
     def test_open_create_write_and_ack(self) -> None:
         opened = self.session.open("new/file.py", create=True)
-        self.assertEqual(opened, {"type": "opened", "path": "new/file.py", "content": ""})
+        self.assertEqual(opened, opened | {"type": "opened", "path": "new/file.py", "content": ""})
 
-        self.assertEqual(self.session.write("new/file.py", "x = 1\n", 1),
-                         {"type": "ack", "path": "new/file.py", "seq": 1})
+        ack = self.session.write("new/file.py", "x = 1\n", 1)
+        self.assertEqual(ack, ack | {"type": "ack", "path": "new/file.py", "seq": 1})
+        self.assertNotIn("content", ack)
         self.assertEqual((self.root / "new/file.py").read_text(), "x = 1\n")
 
     def test_stale_writes_are_dropped(self) -> None:
@@ -52,8 +53,8 @@ class SyncSessionTest(TempProjectCase):
         self.session.open("a.py")
         self.touch_later("a.py", b"v2\r\n")
 
-        self.assertEqual(self.session.check_external(),
-                         {"type": "external", "path": "a.py", "content": "v2\n"})
+        event = self.session.check_external()
+        self.assertEqual(event, event | {"type": "external", "path": "a.py", "content": "v2\n"})
         self.assertIsNone(self.session.check_external())
 
     def test_nothing_is_watched_after_close(self) -> None:

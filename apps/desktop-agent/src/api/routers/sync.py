@@ -95,7 +95,7 @@ def dispatch(session: SyncSession, message: object) -> Event | None:
         case OpenMessage(path=path, create=create):
             return session.open(path, create=create)
         case WriteMessage(path=path, content=content, seq=seq):
-            return session.write(path, content, seq)
+            return session.write(path, content, seq, base=message.base, saved=message.saved, client=message.client)
         case RenameMessage(path=path, to=to):
             return session.rename(path, to)
         case DeleteMessage(path=path):

@@ -84,7 +84,7 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     connection.opened();
     const path = sync.currentPath();
     if (path) {
-      sync.resend();                                  // phone edits made while offline win
+      sync.resend();                                  // edits made while offline; the PC merges them
       socket?.send({ type: "open", path, resume: true });
     }
     if (explorer.store.get().status !== "ready") loadFiles();
@@ -116,18 +116,22 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
         break;
       case "opened":
         if (!isOpenFile || sync.hasUnsavedEdits()) return;      // newer local text wins
-        sync.replaceText(msg.content);
+        sync.replaceText(msg.content, msg.base);
         break;
       case "ack":
-        sync.handleAck(msg);
+        if (sync.handleAck(msg)) {
+          if (msg.conflicts) toast("You and your PC changed the same lines. Both are marked in the file.", { tone: "danger" });
+          else toast("Merged with changes from your PC", { tag: "PC", tone: "ok" });
+        }
         break;
       case "external":
         if (!isOpenFile) return;
         if (sync.hasUnsavedEdits()) {
-          toast("PC edited this file too. Your phone version will win.", { tone: "danger" });
+          // The next write is merged with it. An agent older than 0.3 can't merge.
+          if (!sync.merges()) toast("PC edited this file too. Your phone version will win.", { tone: "danger" });
           return;
         }
-        sync.replaceText(msg.content);
+        sync.replaceText(msg.content, msg.base);
         toast("Updated from PC", { tag: "PC", tone: "ok" });
         break;
       case "renamed":
@@ -155,6 +159,11 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
   // ------------------------------------------------------------------ actions
   function openFile(path: string, create = false) {
     if (path !== sync.currentPath()) {
+      if (sync.hasUnsavedEdits() && !socket?.ready) {
+        toast("Your last edits aren't on your PC yet. Reconnect before opening another file.", { tone: "danger" });
+        showView("edit");
+        return;
+      }
       sync.flushNow();
       sync.startSession(path);
       lastDir = dirName(path);

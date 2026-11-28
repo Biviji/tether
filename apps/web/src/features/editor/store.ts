@@ -16,6 +16,10 @@ import type { AckEvent, WriteMessage } from "@/core/socket/protocol";
  * While a rename or delete of the open file is in flight, writes are held back: a write
  * sent with the old name afterwards would recreate the old file.
  *
+ * Merging (PROTOCOL.md): `base` is the version of the last text taken over from the PC,
+ * `saved` the last one known to be on its disk. Both go along with every write, so the PC
+ * can merge it with its own changes.
+ *
  * No DOM: the editor component renders `text` and reports edits with edit().
  */
 
@@ -39,6 +43,11 @@ export interface SyncDeps {
   delayMs?: number;
 }
 
+/** crypto.randomUUID needs https, which a local network address doesn't have. */
+function randomId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export function createSyncStore({ send, isReady, delayMs = WRITE_DELAY_MS }: SyncDeps) {
   const store = createStore<SyncState>({ path: null, text: "", version: 0, unsaved: false, loaded: false });
   let counter = 0;
@@ -47,6 +56,9 @@ export function createSyncStore({ send, isReady, delayMs = WRITE_DELAY_MS }: Syn
   let ackedSeq = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let held = false;
+  const client = randomId();
+  let base: string | null = null;
+  let saved: string | null = null;
 
   const refresh = () => store.set({ unsaved: seq > ackedSeq });
   const cancelTimer = () => {
@@ -59,7 +71,14 @@ export function createSyncStore({ send, isReady, delayMs = WRITE_DELAY_MS }: Syn
     const { path, text } = store.get();
     if (!path || held || !isReady()) return;
     if (!force && seq === sentSeq) return;
-    if (send({ type: "write", path, content: text, seq })) sentSeq = seq;
+    const versions = base ? { base, saved: saved ?? base, client } : {};
+    if (send({ type: "write", path, content: text, seq, ...versions })) sentSeq = seq;
+  }
+
+  /** Take over a text from the PC: what is typed next builds on it. */
+  function adopt(text: string, version?: string) {
+    base = saved = version ?? null;
+    store.set({ text, version: store.get().version + 1, loaded: true });
   }
 
   function flushNow() {
@@ -76,12 +95,14 @@ export function createSyncStore({ send, isReady, delayMs = WRITE_DELAY_MS }: Syn
     startSession(path: string) {
       cancelTimer();
       seq = ackedSeq = sentSeq = counter;
+      base = saved = null;
       store.set({ path, text: "", version: store.get().version + 1, unsaved: false, loaded: false });
     },
 
     endSession() {
       cancelTimer();
       seq = ackedSeq = sentSeq = counter;
+      base = saved = null;
       store.set({ path: null, text: "", version: store.get().version + 1, unsaved: false, loaded: false });
     },
 
@@ -99,22 +120,36 @@ export function createSyncStore({ send, isReady, delayMs = WRITE_DELAY_MS }: Syn
     },
 
     /** Text from the PC (opened, external). Newer local edits win, so callers check first. */
-    replaceText(text: string) {
-      store.set({ text, version: store.get().version + 1, loaded: true });
-    },
+    replaceText: adopt,
+
+    /** False with an agent older than protocol 0.3: there the phone's text wins. */
+    merges: () => base !== null,
 
     /** Send the pending edit now instead of waiting for the typing pause. */
     flushNow,
 
-    /** After a reconnect: the phone's offline edits win, so send them even if sent before. */
+    /** After a reconnect: send edits the PC hasn't confirmed, even if sent before. */
     resend() {
       cancelTimer();
       if (seq > ackedSeq) flushWrite(true);
     },
 
-    handleAck({ path, seq: acked }: AckEvent) {
-      if (path === store.get().path && acked > ackedSeq) ackedSeq = acked;
+    /** Returns true if the PC merged the write with its own changes and the result is now shown. */
+    handleAck({ path, seq: acked, base: version, content }: AckEvent): boolean {
+      const { path: current, loaded } = store.get();
+      let merged = false;
+      if (path === current) {
+        if (acked > ackedSeq) ackedSeq = acked;
+        if (content === undefined) {
+          if (version && base) saved = version;
+        } else if (loaded && acked === seq) {
+          adopt(content, version);
+          merged = true;
+        }
+        // else: typed on since. The next write is merged again, so this result is not needed.
+      }
       refresh();
+      return merged;
     },
 
     /** Flush pending edits under the current name, then stop sending until releaseWrites(). */

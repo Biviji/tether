@@ -1,5 +1,5 @@
 /**
- * WebSocket messages between the phone and the agent, protocol v0.2.
+ * WebSocket messages between the phone and the agent, protocol v0.3.
  * Written by hand from packages/protocol/events.schema.json (generated later, Phase 4).
  * PROTOCOL.md has the rules around them, most importantly the ordering rules.
  */
@@ -8,7 +8,10 @@ export const PROTOCOL_MAJOR = 0;
 
 // ---------------------------------------------------------------- phone -> agent
 export type OpenMessage = { type: "open"; path: string; create?: boolean; resume?: boolean };
-export type WriteMessage = { type: "write"; path: string; content: string; seq: number };
+/** base, saved, client: which texts this one builds on, see "Merging" in PROTOCOL.md. */
+export type WriteMessage = {
+  type: "write"; path: string; content: string; seq: number; base?: string; saved?: string; client?: string;
+};
 export type RenameMessage = { type: "rename"; path: string; to: string };
 export type DeleteMessage = { type: "delete"; path: string };
 export type CloseMessage = { type: "close" };
@@ -18,9 +21,10 @@ export type PhoneMessage = OpenMessage | WriteMessage | RenameMessage | DeleteMe
 
 // ---------------------------------------------------------------- agent -> phone
 export type HelloEvent = { type: "hello"; protocol: string; agent: string; root: string };
-export type OpenedEvent = { type: "opened"; path: string; content: string };
-export type AckEvent = { type: "ack"; path: string; seq: number };
-export type ExternalEvent = { type: "external"; path: string; content: string };
+// base is missing from agents older than 0.3.
+export type OpenedEvent = { type: "opened"; path: string; content: string; base?: string };
+export type AckEvent = { type: "ack"; path: string; seq: number; base?: string; content?: string; conflicts?: number };
+export type ExternalEvent = { type: "external"; path: string; content: string; base?: string };
 export type RenamedEvent = { type: "renamed"; from: string; to: string };
 export type DeletedEvent = { type: "deleted"; path: string };
 export type ErrorCode = "invalid" | "not_found" | "conflict" | "unsupported" | "error";

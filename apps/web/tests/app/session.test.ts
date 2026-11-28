@@ -120,6 +120,29 @@ describe("session", () => {
     expect(session.sync.store.get().text).toBe("from phone");
   });
 
+  it("shows a merge with the PC's changes", async () => {
+    const { session, socket } = await connected();
+    session.openFile("a.py");
+    socket.receive({ type: "opened", path: "a.py", content: "v1", base: "B1" });
+    session.sync.edit("mine");
+    session.sync.flushNow();
+    socket.receive({ type: "external", path: "a.py", content: "pc", base: "E1" });      // has unsaved edits: not taken
+    expect(session.sync.store.get().text).toBe("mine");
+    const { seq } = writes(socket)[0] as { seq: number };
+    socket.receive({ type: "ack", path: "a.py", seq, base: "M1", content: "mine and pc", conflicts: 1 });
+    expect(session.sync.store.get()).toMatchObject({ text: "mine and pc", unsaved: false });
+  });
+
+  it("doesn't leave a file whose edits the PC hasn't got while offline", async () => {
+    const { session, socket } = await connected();
+    session.openFile("a.py");
+    socket.receive({ type: "opened", path: "a.py", content: "v1", base: "B1" });
+    socket.drop();
+    session.sync.edit("typed offline");
+    session.openFile("leetcode/1.py");
+    expect(session.sync.store.get()).toMatchObject({ path: "a.py", text: "typed offline" });
+  });
+
   it("creates a file in the last folder and opens it", async () => {
     const { session, socket } = await connected();
     session.openFile("leetcode/1.py");
