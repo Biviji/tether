@@ -57,6 +57,19 @@ describe("PathDialog", () => {
     expect(props.onSubmit).toHaveBeenCalledWith("leetcode/two_sum.json");
   });
 
+  it("takes a folder with or without the trailing slash", async () => {
+    const props = renderPath({ title: "New folder", submitLabel: "Next", initial: "leetcode/arrays/", folder: true });
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(props.onSubmit).toHaveBeenCalledWith("leetcode/arrays");
+  });
+
+  it("asks for a folder name when the field is empty", async () => {
+    const props = renderPath({ title: "New folder", submitLabel: "Next", initial: "/", folder: true });
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a folder name.");
+    expect(props.onSubmit).not.toHaveBeenCalled();
+  });
+
   it("shows no type chips unless asked (Rename)", () => {
     renderPath();
     expect(screen.queryByRole("group", { name: "File type" })).not.toBeInTheDocument();

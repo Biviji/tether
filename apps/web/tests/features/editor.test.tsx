@@ -13,7 +13,7 @@ describe("Editor screen", () => {
     const tabs = createTabsStore(null);
     const props = {
       sync, tabs, online: true, project: "tether",
-      onRename: vi.fn(), onDelete: vi.fn(), onBrowse: vi.fn(), onSwitch: vi.fn(), onCloseTab: vi.fn(),
+      onRename: vi.fn(), onDelete: vi.fn(), onBrowse: vi.fn(), onSwitch: vi.fn(), onCloseTab: vi.fn(), onShowInTree: vi.fn(),
     };
     return { sync, tabs, props };
   }
@@ -34,6 +34,14 @@ describe("Editor screen", () => {
     render(<EditorScreen {...props} />);
     await userEvent.click(screen.getByRole("button", { name: "Browse files" }));
     expect(props.onBrowse).toHaveBeenCalled();
+  });
+
+  it("opens the file drawer from the path row", async () => {
+    const { sync, props } = setup();
+    sync.startSession("leetcode/two_sum.py");
+    render(<EditorScreen {...props} />);
+    await userEvent.click(screen.getByRole("button", { name: "Show file in tree" }));
+    expect(props.onShowInTree).toHaveBeenCalledOnce();
   });
 
   it("shows the open files as tabs, and all of them as cards", async () => {

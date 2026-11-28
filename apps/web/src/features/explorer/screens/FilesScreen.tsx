@@ -4,12 +4,13 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { IconButton } from "@/components/IconButton";
-import { CollapseIcon, NewFileIcon, RefreshIcon, SearchIcon, TargetIcon } from "@/design/icons";
+import { CollapseIcon, NewFileIcon, RefreshIcon, TargetIcon } from "@/design/icons";
 import { useStore } from "@/core/store/createStore";
 import { FileMenu, type FileAction } from "../components/FileMenu";
 import { FileTree } from "../components/FileTree";
+import { SearchField } from "../components/SearchField";
 import type { ExplorerStore } from "../store";
-import { searchRows, visibleRows } from "../tree";
+import { treeRows } from "../tree";
 import styles from "./FilesScreen.module.css";
 
 export interface FilesScreenProps {
@@ -26,28 +27,14 @@ export function FilesScreen({ explorer, current, onOpen, onCreate, onAction }: F
   const state = useStore(explorer.store);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const rows = useMemo(
-    () => (state.query.trim() ? searchRows(state.files, state.query) : visibleRows(state.files, state.open)),
+    () => treeRows(state.files, state.open, state.query),
     [state.files, state.open, state.query],
   );
 
   return (
     <section className={styles.screen} aria-label="Files">
       <div className={styles.toolbar}>
-        <label className={styles.search}>
-          <SearchIcon size={18} />
-          <span className="visually-hidden">Search files</span>
-          <input
-            type="search"
-            placeholder="Search files"
-            value={state.query}
-            onChange={(e) => explorer.setQuery(e.target.value)}
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            enterKeyHint="search"
-          />
-        </label>
+        <SearchField value={state.query} onChange={explorer.setQuery} />
         <IconButton label="Show open file in tree" disabled={!current} onClick={() => current && explorer.reveal(current)}>
           <TargetIcon />
         </IconButton>

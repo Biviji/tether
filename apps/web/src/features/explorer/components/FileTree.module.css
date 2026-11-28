@@ -6,7 +6,7 @@
   list-style: none;
 }
 
-.fileItem {
+.item {
   position: relative;
   display: flex;
   align-items: center;
@@ -14,8 +14,26 @@
   border-radius: var(--space-4);
 }
 
-.selected {
+/* Highlights (open file, pressed row) start after the indent guides, so the folder lines
+   run through unbroken. */
+.item::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 calc(var(--space-3) + var(--depth, 0) * var(--size-tree-indent));
+  border-radius: var(--space-4);
+  pointer-events: none;
+}
+
+.selected::before {
   background: var(--color-accent-a14);
+}
+
+.item:has(> .row:active)::before {
+  background: var(--color-card);
+}
+
+.tree .item > * {
+  position: relative;
 }
 
 .row {
@@ -36,19 +54,9 @@
   user-select: none;
 }
 
-/* Folder rows span the full width; file rows share it with the menu button. */
-li:not(.fileItem) > .row {
-  width: calc(100% - 2 * var(--space-4));
-  margin: 0 var(--space-4);
-}
-
 .row:focus-visible {
   outline: 2px solid var(--color-accent-3);
   outline-offset: -2px;
-}
-
-.row:active {
-  background: var(--color-card);
 }
 
 .selected .row {

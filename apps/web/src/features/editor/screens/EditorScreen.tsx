@@ -10,7 +10,7 @@ import { Toast } from "@/components/Toast";
 import { cx } from "@/components/cx";
 import { baseName, dirName } from "@/core/paths";
 import { useStore } from "@/core/store/createStore";
-import { RenameIcon, TrashIcon } from "@/design/icons";
+import { RenameIcon, TargetIcon, TrashIcon } from "@/design/icons";
 import {
   caretPosition, complete, duplicateLine, indent, insert, moveCaret, outdent, run, smartBackspaceOf, smartEnter,
   typeChar, type Command,
@@ -39,6 +39,8 @@ export interface EditorScreenProps {
   /** Show another open file. */
   onSwitch: (path: string) => void;
   onCloseTab: (path: string) => void;
+  /** Open the file drawer with this file revealed (board Main: the target button). */
+  onShowInTree: () => void;
 }
 
 /**
@@ -46,7 +48,7 @@ export interface EditorScreenProps {
  * keyboard (inputmode="none"): everything is typed on Tether's keyboard below it, which
  * knows about code. A hardware keyboard still works.
  */
-export function EditorScreen({ sync, tabs, online, project, onRename, onDelete, onBrowse, onSwitch, onCloseTab }: EditorScreenProps) {
+export function EditorScreen({ sync, tabs, online, project, onRename, onDelete, onBrowse, onSwitch, onCloseTab, onShowInTree }: EditorScreenProps) {
   const { path, text, version, unsaved, loaded } = useStore(sync.store);
   const { paths: open, previews } = useStore(tabs.store);
   const [showAll, setShowAll] = useState(false);
@@ -176,6 +178,9 @@ export function EditorScreen({ sync, tabs, online, project, onRename, onDelete, 
           {(project || folder) && " › "}
           <span className={styles.name}>{baseName(path)}</span>
         </div>
+        <IconButton label="Show file in tree" onClick={onShowInTree}>
+          <TargetIcon />
+        </IconButton>
         <IconButton label="Rename this file" onClick={() => onRename(path)}>
           <RenameIcon />
         </IconButton>

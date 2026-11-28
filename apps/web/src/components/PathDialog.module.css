@@ -19,7 +19,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
-  height: 36px;
+  height: var(--size-toolbar-button);
   padding: 0 var(--space-6);
   border: none;
   border-radius: var(--radius-pill);
@@ -27,7 +27,7 @@
   box-shadow: inset 0 0 0 1px var(--color-border);
   color: var(--color-text-soft);
   font-family: var(--font-code);
-  font-size: 14px;
+  font-size: var(--font-size-label);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: background var(--duration-fast), color var(--duration-fast);

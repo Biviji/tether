@@ -228,6 +228,26 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     openFile(path, true);
   }
 
+  /**
+   * The agent has no empty folders (nor does git), so a new folder starts with its first
+   * file: ask for the folder, then for a file in it. The agent creates both on save.
+   */
+  async function createFolder(inFolder?: string) {
+    const parent = inFolder ?? lastDir;
+    const folder = await askForPath({
+      title: "New folder",
+      submitLabel: "Next",
+      initial: parent ? `${parent}/` : "",
+      folder: true,
+      validate: (next) => {
+        if (explorer.hasFolder(next)) return "That folder already exists.";
+        if (explorer.hasFile(next)) return "A file already has that name.";
+        return "";
+      },
+    });
+    if (folder) await createFile(folder);
+  }
+
   async function renameFile(path: string) {
     if (pendingRename || pendingDelete) return;
     if (!socket?.ready) {
@@ -351,6 +371,7 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     openFile,
     closeTab,
     createFile,
+    createFolder,
     renameFile,
     deleteFile,
     fileAction,

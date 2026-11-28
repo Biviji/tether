@@ -57,6 +57,9 @@ export function createExplorerStore(fetchListing: () => Promise<FileListing>) {
 
     hasFile: (path: string) => store.get().files.includes(path),
 
+    /** Folders only exist through the files in them (the listing has no empty folders). */
+    hasFolder: (path: string) => store.get().files.some((file) => file.startsWith(`${path}/`)),
+
     /** A file the phone just created, so it shows up without a refresh. */
     addFile(path: string) {
       if (store.get().files.includes(path)) return;

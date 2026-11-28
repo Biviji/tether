@@ -238,6 +238,9 @@
   --size-tap: 40px;                 /* smallest comfortable touch target */
   --size-dialog: 420px;
   --size-app-max: 560px;            /* the app column on wide screens */
+  --size-drawer: 322px;             /* the file drawer over the editor (board Drawer) */
+  --size-drawer-header: 60px;
+  --size-drawer-actions: 68px;
 
   /* ---- Motion ---- */
   --duration-fast: 0.15s;

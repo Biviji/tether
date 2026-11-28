@@ -162,6 +162,27 @@ describe("session", () => {
     expect(vi.mocked(askForPath).mock.calls[0][0].validate?.("a.py")).toMatch(/already exists/);
   });
 
+  it("starts a new folder with its first file", async () => {
+    const { session, socket } = await connected();
+    vi.mocked(askForPath).mockResolvedValueOnce("leetcode/arrays").mockResolvedValueOnce("leetcode/arrays/rotate.py");
+    await session.createFolder("leetcode");
+    const [folderAsk, fileAsk] = vi.mocked(askForPath).mock.calls.map(([request]) => request);
+    expect(folderAsk).toMatchObject({ title: "New folder", folder: true, initial: "leetcode/" });
+    expect(folderAsk.validate?.("leetcode/trees")).toBe("");
+    expect(fileAsk).toMatchObject({ title: "New file", initial: "leetcode/arrays/" });
+    expect(socket.sent).toContainEqual({ type: "open", path: "leetcode/arrays/rotate.py", create: true });
+  });
+
+  it("won't make a folder that already exists", async () => {
+    const { session } = await connected();
+    vi.mocked(askForPath).mockResolvedValue(null);
+    await session.createFolder();
+    const request = vi.mocked(askForPath).mock.calls[0][0];
+    expect(request.validate?.("leetcode")).toBe("That folder already exists.");
+    expect(request.validate?.("a.py")).toBe("A file already has that name.");
+    expect(vi.mocked(askForPath)).toHaveBeenCalledOnce();     // cancelled: no New file sheet
+  });
+
   it("offers file types and asks for a name when only a type was picked", async () => {
     const { session } = await connected();
     vi.mocked(askForPath).mockResolvedValue(null);
