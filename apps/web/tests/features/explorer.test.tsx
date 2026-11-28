@@ -145,7 +145,7 @@ describe("Files screen", () => {
   async function renderFiles(overrides: Partial<Parameters<typeof FilesScreen>[0]> = {}) {
     const explorer = createExplorerStore(async () => ({ root: "tether", files: FILES }));
     await explorer.load();
-    const props = { explorer, current: "apps/agent/main.py", onOpen: vi.fn(), onCreate: vi.fn(), onAction: vi.fn(), ...overrides };
+    const props = { explorer, current: "apps/agent/main.py", onOpen: vi.fn(), onCreate: vi.fn(), onAction: vi.fn(), onSearch: vi.fn(), ...overrides };
     render(<FilesScreen {...props} />);
     return props;
   }
@@ -158,13 +158,10 @@ describe("Files screen", () => {
     expect(within(tree).getByRole("treeitem", { selected: true })).toHaveTextContent("main.py");
   });
 
-  it("filters by name as you type", async () => {
-    await renderFiles();
-    await userEvent.type(screen.getByRole("searchbox", { name: "Search files" }), "req");
-    const items = within(screen.getByRole("tree")).getAllByRole("treeitem");
-    expect(items).toHaveLength(1);
-    expect(items[0]).toHaveTextContent("requirements.txt");
-    expect(screen.getByText("1 found")).toBeInTheDocument();
+  it("opens the Search screen from the search field", async () => {
+    const props = await renderFiles();
+    await userEvent.click(screen.getByRole("button", { name: "Search files" }));
+    expect(props.onSearch).toHaveBeenCalledOnce();
   });
 
   it("opens the file menu and runs an action", async () => {
@@ -181,7 +178,7 @@ describe("Files screen", () => {
       throw new ApiError(0, "Can't reach your PC");
     });
     await explorer.load();
-    render(<FilesScreen explorer={explorer} current={null} onOpen={vi.fn()} onCreate={vi.fn()} onAction={vi.fn()} />);
+    render(<FilesScreen explorer={explorer} current={null} onOpen={vi.fn()} onCreate={vi.fn()} onAction={vi.fn()} onSearch={vi.fn()} />);
     expect(screen.getByRole("heading", { name: "Can't load your files" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });

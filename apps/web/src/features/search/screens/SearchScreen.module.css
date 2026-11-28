@@ -1,0 +1,182 @@
+/* Board: Search (.in field with Cancel, .sg segments, result cards with .mk highlights). */
+
+.screen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--z-nav);
+  max-width: var(--size-app-max);
+  /* Down to the bottom bar, which stays; above the keyboard while it is up (core/viewport.ts). */
+  height: calc(var(--app-height, 100dvh) - var(--size-nav) - var(--safe-bottom-bar));
+  margin: 0 auto;
+  padding-top: var(--safe-top-bar);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
+}
+
+.field {
+  height: var(--size-button-lg);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  margin: var(--space-4) var(--space-5) 0;
+  padding: 0 var(--space-7);
+  border-radius: var(--radius-button);
+  background: var(--color-sunken);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  color: var(--color-muted);
+}
+
+.field input {
+  all: unset;
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-button-lg);
+  color: var(--color-text);
+  caret-color: var(--color-accent-2);
+}
+
+.field input::placeholder {
+  color: var(--color-muted);
+}
+
+/* The browser's own clear button would sit next to Cancel. */
+.field input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.cancel {
+  all: unset;
+  flex: none;
+  padding: var(--space-4) 0 var(--space-4) var(--space-4);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  color: var(--color-accent-3);
+  cursor: pointer;
+}
+
+.cancel:focus-visible,
+.seg:focus-visible,
+.card:focus-visible {
+  outline: 2px solid var(--color-accent-3);
+  outline-offset: 2px;
+}
+
+.segment {
+  height: var(--size-button);
+  flex: none;
+  display: flex;
+  margin: var(--space-6) var(--space-5) 0;
+  padding: var(--space-2);
+  box-sizing: border-box;
+  border-radius: var(--radius-button);
+  background: var(--color-sunken);
+}
+
+.seg {
+  all: unset;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-seg);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  font-weight: var(--weight-medium);
+  color: var(--color-muted);
+}
+
+.seg[aria-pressed="true"] {
+  background: var(--color-accent-a14);
+  color: var(--color-accent-3);
+}
+
+.seg:disabled {
+  color: var(--color-muted-2);
+}
+
+.note {
+  margin: var(--space-9) var(--space-8) 0;
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  color: var(--color-muted);
+}
+
+.count {
+  flex: none;
+  margin: var(--space-8) var(--space-8) var(--space-4);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-nav);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-muted-2);
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 0 var(--space-5) var(--space-8);
+  list-style: none;
+}
+
+.card {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  padding: var(--space-6);
+  border-radius: var(--radius-button);
+  background: var(--color-card);
+  cursor: pointer;
+}
+
+.card:active {
+  background: var(--color-surface);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-label);
+  font-weight: var(--weight-medium);
+  color: var(--color-text);
+}
+
+.where {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-code);
+  font-size: var(--font-size-small);
+  color: var(--color-muted);
+}
+
+.mark {
+  border-radius: var(--space-1);
+  background: var(--color-accent-a22);
+  color: var(--color-accent-3);
+}

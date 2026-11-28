@@ -1,9 +1,23 @@
-import { SearchIcon } from "@/design/icons";
 import { cx } from "@/components/cx";
+import { SearchIcon } from "@/design/icons";
 import styles from "./SearchField.module.css";
 
-/** The "Search files" field of the Files and Drawer boards (file names; content search comes later). */
-export function SearchField({ value, onChange, className }: { value: string; onChange: (query: string) => void; className?: string }) {
+type SearchFieldProps =
+  | { value: string; onChange: (query: string) => void; onActivate?: never; className?: string }
+  /** Looks the same but is a button that opens the Search screen (board Files). */
+  | { onActivate: () => void; value?: never; onChange?: never; className?: string };
+
+/** The "Search files" field of the Files and Drawer boards: file names only for now. */
+export function SearchField(props: SearchFieldProps) {
+  if (props.onActivate) {
+    return (
+      <button type="button" className={cx(styles.search, styles.button, props.className)} onClick={props.onActivate}>
+        <SearchIcon size={18} />
+        <span className={styles.placeholder}>Search files</span>
+      </button>
+    );
+  }
+  const { value, onChange, className } = props;
   return (
     <label className={cx(styles.search, className)}>
       <SearchIcon size={18} />

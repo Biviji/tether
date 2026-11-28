@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { initToken } from "@/core/session/token";
 import { createStore, useStore } from "@/core/store/createStore";
 import { fitToVisualViewport, markHomeScreenApp } from "@/core/viewport";
@@ -11,6 +12,7 @@ import { NoComputerScreen } from "@/features/connection/screens/NoComputerScreen
 import { EditorScreen } from "@/features/editor/screens/EditorScreen";
 import { DrawerScreen } from "@/features/explorer/screens/DrawerScreen";
 import { FilesScreen } from "@/features/explorer/screens/FilesScreen";
+import { SearchScreen } from "@/features/search/screens/SearchScreen";
 import { createSession, type Session } from "./_session/session";
 import { AppShell } from "./_shell/AppShell";
 import { showView } from "./_shell/navigation";
@@ -49,6 +51,15 @@ function ConnectedApp({ session }: { session: Session }) {
   const current = useStore(session.sync.store, (s) => s.path);
   const root = useStore(session.explorer.store, (s) => s.root) ?? connection.root;
   const [drawer, setDrawer] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const files = useStore(session.explorer.store, (s) => s.files);
+  const openSearch = () => {
+    // Render the field and focus it inside this tap: iOS only shows the keyboard then.
+    flushSync(() => setSearching(true));
+    searchInput.current?.focus();
+  };
+  const closeSearch = useCallback(() => setSearching(false), []);
 
   const { status } = connection;
   let takeover = null;
@@ -71,13 +82,27 @@ function ConnectedApp({ session }: { session: Session }) {
       banner={status === "offline" ? <OfflineBanner retryAt={connection.retryAt} onRetry={session.retry} /> : null}
       views={{
         files: (
-          <FilesScreen
-            explorer={session.explorer}
-            current={current}
-            onOpen={(path) => session.openFile(path)}
-            onCreate={(folder) => session.createFile(folder)}
-            onAction={session.fileAction}
-          />
+          <>
+            <FilesScreen
+              explorer={session.explorer}
+              current={current}
+              onOpen={(path) => session.openFile(path)}
+              onCreate={(folder) => session.createFile(folder)}
+              onAction={session.fileAction}
+              onSearch={openSearch}
+            />
+            {searching && (
+              <SearchScreen
+                files={files}
+                inputRef={searchInput}
+                onOpen={(path) => {
+                  closeSearch();
+                  session.openFile(path);
+                }}
+                onCancel={closeSearch}
+              />
+            )}
+          </>
         ),
         edit: (
           <>
