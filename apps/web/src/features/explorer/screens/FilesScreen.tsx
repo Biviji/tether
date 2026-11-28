@@ -10,7 +10,7 @@ import { FileMenu, type FileAction } from "../components/FileMenu";
 import { FileTree } from "../components/FileTree";
 import { SearchField } from "../components/SearchField";
 import type { ExplorerStore } from "../store";
-import { treeRows } from "../tree";
+import { visibleRows } from "../tree";
 import styles from "./FilesScreen.module.css";
 
 export interface FilesScreenProps {
@@ -20,10 +20,12 @@ export interface FilesScreenProps {
   onOpen: (path: string) => void;
   onCreate: (inFolder?: string) => void;
   onAction: (action: FileAction, path: string) => void;
+  /** Open the Search screen (the field is a button here; the drawer filters in place). */
+  onSearch: () => void;
 }
 
 /** Board: Files. Search, a few tools, and the project tree. */
-export function FilesScreen({ explorer, current, onOpen, onCreate, onAction }: FilesScreenProps) {
+export function FilesScreen({ explorer, current, onOpen, onCreate, onAction, onSearch }: FilesScreenProps) {
   const state = useStore(explorer.store);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   /** Which file "Show open file" last flashed, and a counter that replays it. */
@@ -37,15 +39,13 @@ export function FilesScreen({ explorer, current, onOpen, onCreate, onAction }: F
     if (!flash) return;
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "center", behavior: "smooth" });
   }, [flash]);
-  const rows = useMemo(
-    () => treeRows(state.files, state.open, state.query),
-    [state.files, state.open, state.query],
-  );
+  // The whole tree: searching here happens on the Search screen (the drawer's filter is its own).
+  const rows = useMemo(() => visibleRows(state.files, state.open), [state.files, state.open]);
 
   return (
     <section className={styles.screen} aria-label="Files">
       <div className={styles.toolbar}>
-        <SearchField value={state.query} onChange={explorer.setQuery} />
+        <SearchField onActivate={onSearch} />
         <IconButton
           label="Show open file in tree"
           disabled={!current}
@@ -68,7 +68,7 @@ export function FilesScreen({ explorer, current, onOpen, onCreate, onAction }: F
       <div className={styles.summary}>
         <span>{state.root ?? "Project"}</span>
         <span className={styles.count}>
-          {state.query.trim() ? `${rows.length} found` : `${state.files.length} files`}
+          {state.files.length} files
         </span>
       </div>
 
@@ -82,8 +82,8 @@ export function FilesScreen({ explorer, current, onOpen, onCreate, onAction }: F
             {state.error}
           </EmptyState>
         ) : rows.length === 0 && state.status === "ready" ? (
-          <EmptyState title={state.query.trim() ? "No matches" : "No files yet"}>
-            {state.query.trim() ? "Try another part of the name or path." : "Create one with the New file button."}
+          <EmptyState title="No files yet">
+            Create one with the New file button.
           </EmptyState>
         ) : (
           <FileTree rows={rows} current={current} onOpen={onOpen} onToggle={explorer.toggleFolder} onMenu={setMenuFor} flash={flash} />
