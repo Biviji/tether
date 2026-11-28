@@ -22,22 +22,26 @@ import uvicorn
 from fastapi import FastAPI
 
 from api.dependencies import Services
-from api.routers import files, health, sync, web
+from api.errors import install_error_handlers
+from api.routers import files, git, health, sync, web
 from config import AGENT_VERSION, Settings
 from core.logging import setup_logging
 from infrastructure.filesystem.local_fs import LocalFileSystem
 from infrastructure.filesystem.path_validator import PathValidator
+from infrastructure.git.git_cli import GitCli
 from infrastructure.transport.lan import LanTransport
 from modules.auth.service import AuthService, load_or_create_token
 from modules.connections.service import ConnectionRegistry, build_pairing
 from modules.files.service import FileService
+from modules.git.service import GitService
 from modules.sync.service import SyncService
 
 
 def build_services(settings: Settings, token: str) -> Services:
     """The composition root: the only place that knows which implementation backs what."""
+    paths = PathValidator(settings.project_root, settings.ignored_dirs)
     files_service = FileService(
-        PathValidator(settings.project_root, settings.ignored_dirs),
+        paths,
         LocalFileSystem(),
         max_file_bytes=settings.max_file_bytes,
         max_listed_files=settings.max_listed_files,
@@ -48,13 +52,15 @@ def build_services(settings: Settings, token: str) -> Services:
         files=files_service,
         sync=SyncService(files_service, agent_version=AGENT_VERSION),
         connections=ConnectionRegistry(),
+        git=GitService(GitCli(settings.project_root), paths),
     )
 
 
 def create_app(settings: Settings, token: str) -> FastAPI:
     app = FastAPI(title="Tether desktop agent", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.services = build_services(settings, token)
-    for router in (health.router, files.router, sync.router, web.router):
+    install_error_handlers(app)
+    for router in (health.router, files.router, git.router, sync.router, web.router):
         app.include_router(router)
     web.mount_web(app, settings)           # last: the frontend's catch-all must not shadow the API
     return app
