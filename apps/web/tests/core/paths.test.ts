@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseName, dirName, extension, nameStemRange, normalizePath, validatePath } from "@/core/paths";
+import { baseName, dirName, extension, nameStemRange, normalizePath, validatePath, withExtension } from "@/core/paths";
 
 // Ported from apps/mobile-web/tests/paths.test.js.
 describe("path helpers", () => {
@@ -36,5 +36,14 @@ describe("path helpers", () => {
     expect(extension("Makefile")).toBe("");
     expect(extension("a.tar.gz")).toBe("gz");
     expect(extension("dir.v2/README")).toBe("");
+  });
+
+  it("swaps the extension and puts the caret at the end of the name", () => {
+    expect(withExtension("leetcode/", "py")).toEqual(["leetcode/.py", 9]);
+    expect(withExtension("leetcode/two_sum", "py")).toEqual(["leetcode/two_sum.py", 16]);
+    expect(withExtension("src/main.js", "ts")).toEqual(["src/main.ts", 8]);
+    expect(withExtension("a.tar.gz", "zip")).toEqual(["a.tar.zip", 5]);
+    expect(withExtension("leetcode/.py", "json")).toEqual(["leetcode/.json", 9]);
+    expect(withExtension("", "md")).toEqual([".md", 0]);
   });
 });

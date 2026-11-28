@@ -126,7 +126,8 @@ export const TargetIcon = (p: IconProps) => (
 
 export const CollapseIcon = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M5 5l5 4 5-4M5 15l5-4 5 4" />
+    {/* The board's chevrons met in the middle and read as an X; a gap and a centre line fix that. */}
+    <path d="M6.5 3.5L10 6.5l3.5-3M6.5 16.5L10 13.5l3.5 3M4 10h12" />
   </Icon>
 );
 

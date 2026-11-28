@@ -41,6 +41,26 @@ describe("PathDialog", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("already the file's name");
     expect(props.onSubmit).not.toHaveBeenCalled();
   });
+
+  it("sets the extension from a type chip and keeps typing in the name", async () => {
+    const props = renderPath({ title: "New file", submitLabel: "Create", initial: "leetcode/", types: ["py", "json"] });
+    const input = screen.getByRole("textbox", { name: "Path" }) as HTMLInputElement;
+    await userEvent.click(screen.getByRole("button", { name: ".py" }));
+    expect(input).toHaveValue("leetcode/.py");
+    expect(input).toHaveFocus();
+    expect(screen.getByRole("button", { name: ".py" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.keyboard("two_sum");
+    await userEvent.click(screen.getByRole("button", { name: ".json" }));
+    expect(input).toHaveValue("leetcode/two_sum.json");
+    expect(screen.getByRole("button", { name: ".py" })).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(props.onSubmit).toHaveBeenCalledWith("leetcode/two_sum.json");
+  });
+
+  it("shows no type chips unless asked (Rename)", () => {
+    renderPath();
+    expect(screen.queryByRole("group", { name: "File type" })).not.toBeInTheDocument();
+  });
 });
 
 describe("ConfirmDialog", () => {

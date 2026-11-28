@@ -32,6 +32,20 @@ export function nameStemRange(path: string): [number, number] {
   return [start, dot > 0 ? start + dot : path.length];
 }
 
+/**
+ * Give the file name `ext` in place of its current extension. Returns the new path and the
+ * caret position at the end of the name, so the next keystrokes go into the name:
+ *   withExtension("leetcode/", "py")      -> ["leetcode/.py", 9]
+ *   withExtension("src/main.js", "ts")    -> ["src/main.ts", 8]
+ */
+export function withExtension(path: string, ext: string): [string, number] {
+  const name = baseName(path);
+  const start = path.length - name.length;
+  const dot = name.lastIndexOf(".");
+  const stem = dot > 0 ? name.slice(0, dot) : dot === 0 ? "" : name;
+  return [`${path.slice(0, start)}${stem}.${ext}`, start + stem.length];
+}
+
 /** The extension in lower case, without the dot ("" if none). ".env" counts as "env". */
 export function extension(path: string): string {
   const name = baseName(path).toLowerCase();

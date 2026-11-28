@@ -26,6 +26,9 @@ import { showView } from "../_shell/navigation";
 
 export const DEFAULT_NEW_FILE_DIR = "leetcode/";
 
+/** Offered as chips in the New file sheet: the editor's languages first, then common text files. */
+export const NEW_FILE_TYPES = ["py", "js", "ts", "java", "go", "json", "md", "txt", "html", "css"] as const;
+
 export interface SessionDeps {
   /** For tests: a fake socket and file listing. */
   createSocket?: (options: SocketOptions) => Socket;
@@ -206,7 +209,15 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
       title: "New file",
       submitLabel: "Create",
       initial: folder ? `${folder}/` : DEFAULT_NEW_FILE_DIR,
-      validate: (next) => (explorer.hasFile(next) ? "A file with that name already exists." : ""),
+      types: NEW_FILE_TYPES,
+      validate: (next) => {
+        // Picking a type before typing a name leaves just ".py".
+        const name = baseName(next);
+        if (name.startsWith(".") && (NEW_FILE_TYPES as readonly string[]).includes(name.slice(1))) {
+          return `Add a name before ${name}.`;
+        }
+        return explorer.hasFile(next) ? "A file with that name already exists." : "";
+      },
     });
     if (!path) return;
     if (!socket?.ready) {

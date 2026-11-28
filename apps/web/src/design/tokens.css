@@ -289,5 +289,5 @@
 
 /* Set by markHomeScreenApp() (core/viewport.ts): iOS only, opened from the home screen. */
 :root[data-ios-app] {
-  --status-blur-gap: 28px;
+  --status-blur-gap: 14px;
 }

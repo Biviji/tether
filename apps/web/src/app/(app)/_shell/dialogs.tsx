@@ -17,6 +17,8 @@ export interface PathRequest {
   initial: string;
   select?: [number, number];
   validate?: (path: string) => string;
+  /** File type chips, see PathDialog. */
+  types?: readonly string[];
 }
 
 export interface ConfirmRequest {
@@ -70,6 +72,7 @@ export function DialogHost() {
         initial={path?.initial ?? ""}
         select={path?.select}
         validate={path?.validate}
+        types={path?.types}
         onSubmit={closePath}
         onCancel={() => closePath(null)}
       />
