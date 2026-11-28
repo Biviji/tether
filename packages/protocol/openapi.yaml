@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Tether desktop agent - HTTP API
-  version: 0.1.0
+  version: 0.4.0
   description: |
     HTTP endpoints of apps/desktop-agent. Live editing happens over the WebSocket at
     /ws?t=<token>; its messages are defined in events.schema.json and PROTOCOL.md.
@@ -38,6 +38,116 @@ components:
       properties:
         ok:
           type: boolean
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [invalid, not_found, conflict, unsupported, error,
+                 not_a_repo, no_git, nothing_to_commit, no_remote, rejected, auth, merge_conflict, timeout]
+        message:
+          type: string
+          description: Written for people; shown as-is.
+
+    ChangeKind:
+      type: [string, "null"]
+      enum: [added, modified, deleted, renamed, untracked, conflicted, null]
+    Change:
+      type: object
+      required: [path, staged, unstaged]
+      properties:
+        path: { type: string }
+        from: { type: string, description: Old path of a rename. }
+        staged: { $ref: "#/components/schemas/ChangeKind" }
+        unstaged: { $ref: "#/components/schemas/ChangeKind" }
+    GitStatus:
+      type: object
+      required: [repo, branch, head, upstream, ahead, behind, remote, default, files]
+      properties:
+        repo: { type: string, description: Repository folder name. }
+        branch: { type: [string, "null"], description: Null when detached. }
+        head: { type: [string, "null"], description: Short hash; null before the first commit. }
+        upstream: { type: [string, "null"], example: origin/main }
+        ahead: { type: integer, description: Without an upstream, commits on no remote. }
+        behind: { type: integer }
+        remote: { type: [string, "null"], example: origin }
+        default: { type: boolean, description: The branch is the remote's default branch. }
+        files:
+          type: array
+          items: { $ref: "#/components/schemas/Change" }
+    DiffLine:
+      type: object
+      required: [kind, old, new, text]
+      properties:
+        kind: { enum: [" ", "+", "-"] }
+        old: { type: [integer, "null"] }
+        new: { type: [integer, "null"] }
+        text: { type: string }
+    Diff:
+      type: object
+      required: [path, staged, binary, added, removed, truncated, hunks]
+      properties:
+        path: { type: string }
+        staged: { type: boolean }
+        binary: { type: boolean }
+        added: { type: integer }
+        removed: { type: integer }
+        truncated: { type: boolean, description: The diff was too long; only the first part is here. }
+        hunks:
+          type: array
+          items:
+            type: object
+            required: [header, lines]
+            properties:
+              header: { type: string, example: "@@ -12,6 +12,7 @@ async def ws_endpoint" }
+              lines:
+                type: array
+                items: { $ref: "#/components/schemas/DiffLine" }
+    Commit:
+      type: object
+      required: [hash, short, subject, author, mine, date, pushed]
+      properties:
+        hash: { type: string }
+        short: { type: string }
+        subject: { type: string }
+        author: { type: string }
+        mine: { type: boolean, description: Author email is the PC's user.email. }
+        date: { type: string, format: date-time }
+        pushed: { type: boolean, description: Already on a remote. }
+    Branch:
+      type: object
+      required: [name, current, remote, upstream, ahead, behind, date]
+      properties:
+        name: { type: string, example: origin/dev }
+        current: { type: boolean }
+        remote: { type: boolean, description: Only on the remote. }
+        upstream: { type: [string, "null"] }
+        ahead: { type: integer }
+        behind: { type: integer }
+        date: { type: string, format: date-time }
+    PushResult:
+      type: object
+      required: [remote, target, commits, head, url]
+      properties:
+        remote: { type: string }
+        target: { type: string, example: origin/main }
+        commits: { type: integer, description: How many commits were sent. }
+        head: { $ref: "#/components/schemas/Commit" }
+        url: { type: [string, "null"], description: The head commit on GitHub, GitLab or Bitbucket. }
+    PullResult:
+      type: object
+      required: [target, commits]
+      properties:
+        target: { type: string }
+        commits: { type: integer, description: How many commits arrived. }
+
+  responses:
+    GitError:
+      description: See the git error codes in PROTOCOL.md
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
 
 paths:
   /health:
@@ -62,6 +172,129 @@ paths:
               schema: { $ref: "#/components/schemas/FileList" }
         "403":
           description: Missing or wrong token
+
+  /api/git/status:
+    get:
+      operationId: git.status
+      security: [{ linkToken: [] }]
+      responses:
+        "200": { description: Status, content: { application/json: { schema: { $ref: "#/components/schemas/GitStatus" } } } }
+        default: { $ref: "#/components/responses/GitError" }
+
+  /api/git/diff:
+    get:
+      operationId: git.diff
+      security: [{ linkToken: [] }]
+      parameters:
+        - { name: path, in: query, required: true, schema: { type: string } }
+        - { name: staged, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200": { description: Diff, content: { application/json: { schema: { $ref: "#/components/schemas/Diff" } } } }
+        default: { $ref: "#/components/responses/GitError" }
+
+  /api/git/stage:
+    post:
+      operationId: git.stage
+      security: [{ linkToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [paths]
+              properties:
+                paths: { type: array, minItems: 1, items: { type: string } }
+                staged: { type: boolean, default: true, description: false unstages. }
+      responses:
+        "200": { description: Status, content: { application/json: { schema: { $ref: "#/components/schemas/GitStatus" } } } }
+        default: { $ref: "#/components/responses/GitError" }
+
+  /api/git/commit:
+    post:
+      operationId: git.commit
+      security: [{ linkToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message: { type: string, minLength: 1 }
+      responses:
+        "200": { description: The new commit, content: { application/json: { schema: { $ref: "#/components/schemas/Commit" } } } }
+        default: { $ref: "#/components/responses/GitError" }
+
+  /api/git/push:
+    post:
+      operationId: git.push
+      security: [{ linkToken: [] }]
+      responses:
+        "200": { description: Pushed, content: { application/json: { schema: { $ref: "#/components/schemas/PushResult" } } } }
+        default: { $ref: "#/components/responses/GitError" }
+
+  /api/git/pull:
+    post:
+      operationId: git.pull
+      security: [{ linkToken: [] }]
+      responses:
+        "200": { description: Pulled, content: { application/json: { schema: { $ref: "#/components/schemas/PullResult" } } } }
+        default: { $ref: "#/components/responses/GitError" }
+
+  /api/git/branches:
+    get:
+      operationId: git.branches
+      security: [{ linkToken: [] }]
+      responses:
+        "200":
+          description: Local branches, then remote ones without a local branch
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [current, branches]
+                properties:
+                  current: { type: [string, "null"] }
+                  branches: { type: array, items: { $ref: "#/components/schemas/Branch" } }
+        default: { $ref: "#/components/responses/GitError" }
+
+  /api/git/checkout:
+    post:
+      operationId: git.checkout
+      security: [{ linkToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [branch]
+              properties:
+                branch: { type: string, description: A local branch, or a remote one such as origin/dev to track it. }
+                create: { type: boolean, default: false, description: Start a new branch here. }
+      responses:
+        "200": { description: Status, content: { application/json: { schema: { $ref: "#/components/schemas/GitStatus" } } } }
+        default: { $ref: "#/components/responses/GitError" }
+
+  /api/git/log:
+    get:
+      operationId: git.log
+      security: [{ linkToken: [] }]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [commits]
+                properties:
+                  commits: { type: array, items: { $ref: "#/components/schemas/Commit" } }
+        default: { $ref: "#/components/responses/GitError" }
 
   /:
     get:

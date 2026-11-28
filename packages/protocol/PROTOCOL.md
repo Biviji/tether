@@ -1,4 +1,4 @@
-# Phone ↔ agent protocol (v0.3)
+# Phone ↔ agent protocol (v0.4)
 
 The contract between `apps/web` (the phone app) and `apps/desktop-agent`. Both sides must follow it, and
 changing it means updating both. It's written down three ways:
@@ -34,7 +34,7 @@ project it is connected to, and know that a reconnect has completed.
 ### Agent → phone
 | type | fields | meaning |
 |---|---|---|
-| `hello` | `protocol`, `agent`, `root` | Always the first frame. `protocol` is this document's version (`"0.3"`), `agent` the agent's version, `root` the project folder name. |
+| `hello` | `protocol`, `agent`, `root` | Always the first frame. `protocol` is this document's version (`"0.4"`), `agent` the agent's version, `root` the project folder name. |
 | `opened` | `path`, `content`, `base` | Current file contents. |
 | `ack` | `path`, `seq`, `base`, `content?`, `conflicts?` | That write is on disk. `content` is there when it was merged with changes from the PC. |
 | `external` | `path`, `content`, `base` | The file changed on the PC (e.g. edited in PyCharm). |
@@ -57,6 +57,7 @@ An agent that sends no `hello` speaks v0.1.
 | 0.1 | First version: open, write, rename, delete, external changes. |
 | 0.2 | `hello` is sent first on every connection. |
 | 0.3 | `base`, `saved`, `client`, and merged `ack`s: edits on both sides are merged. |
+| 0.4 | Git over HTTP (`/api/git/*`, see "Git"). The WebSocket is unchanged. |
 
 ### Rules
 - Full-content writes, debounced on the phone (150 ms). Simple and safe for source files under 1 MB.
@@ -112,4 +113,59 @@ See `openapi.yaml` for the exact shapes.
 | `GET /_next/*`, `/brand/*`, ... | no | any file of the static export (`apps/web/out/`). Hashed `/_next/static/*` files are cached for a year |
 | `GET /<view>/` | no | any other page-like path falls back to `index.html`, so client-side views survive a reload |
 | `GET /api/files?t=` | yes | `{ root, files }` |
+| `/api/git/*?t=` | yes | git, see below |
 | `GET /health` | no | `{ ok: true }` |
+
+A failed `/api/*` request answers with a non-2xx status and `{ code, message }`, the same `code`s
+and the same meaning of `message` as the WebSocket's `error` (400 `invalid`, 404 `not_found`,
+409 `conflict` and the git codes, 422 `unsupported`, 500 `error`). A wrong token is a plain 403.
+
+### Git
+Git runs on the PC with its own `git` and the user's existing credentials, in the project folder.
+These are HTTP requests rather than WebSocket messages because they reply once and a push or pull
+can take seconds; the agent runs them beside live editing, never in front of it, and one at a time.
+After a pull or checkout the open file's new text arrives as a normal `external`.
+
+Paths are project-relative like everywhere else. When the repository is bigger than the project
+(the project is a subfolder), only changes inside the project are listed, staged and diffed.
+
+| Name | Request | Reply |
+|---|---|---|
+| `git.status` | `GET /api/git/status` | `Status` |
+| `git.diff` | `GET /api/git/diff?path=&staged=` | `Diff` of the working copy (`staged=false`) or the staged change |
+| `git.stage` | `POST /api/git/stage` `{ paths, staged? }` | `Status`. `staged: false` unstages. |
+| `git.commit` | `POST /api/git/commit` `{ message }` | `Commit`: commits what is staged |
+| `git.push` | `POST /api/git/push` | `{ remote, target, commits, head, url }`. Sets the upstream on a branch's first push. |
+| `git.pull` | `POST /api/git/pull` | `{ target, commits }`: merges, never rebases |
+| `git.branches` | `GET /api/git/branches` | `{ current, branches: [Branch] }` |
+| `git.checkout` | `POST /api/git/checkout` `{ branch, create? }` | `Status`. `create` starts a new branch from the current one. |
+| `git.log` | `GET /api/git/log?limit=` | `{ commits: [Commit] }`, newest first, at most 200 |
+
+- `Status`: `repo` (repository folder name), `branch` (null when detached), `head` (short hash, null
+  before the first commit), `upstream` (e.g. `"origin/main"` or null), `ahead`, `behind` (without an
+  upstream, `ahead` counts commits on no remote), `remote` (null without one), `default` (the branch
+  is the remote's default), `files: [Change]`.
+- `Change`: `path`, `from?` (the old path of a rename), `staged` and `unstaged`, each one of
+  `added`, `modified`, `deleted`, `renamed`, `untracked`, `conflicted`, or null.
+- `Diff`: `path`, `staged`, `binary`, `added`, `removed`, `truncated`, `hunks: [{ header, lines: [{ kind, old, new, text }] }]`
+  where `kind` is `" "`, `"+"` or `"-"`, and `old` / `new` are line numbers or null.
+- `Commit`: `hash`, `short`, `subject`, `author`, `mine` (author email is the PC's `user.email`),
+  `date` (ISO 8601), `pushed` (on a remote already).
+- `Branch`: `name`, `current`, `remote` (only on the remote, e.g. `"origin/dev"`), `upstream`, `ahead`, `behind`, `date` of its last commit.
+- Push's `target` is e.g. `"origin/main"`, `commits` how many it sent, `head` the newest `Commit`,
+  `url` a web link to it on GitHub, GitLab or Bitbucket, or null. Pull's `commits` is how many arrived.
+
+Git error codes, all with status 409 unless noted:
+
+| code | when |
+|---|---|
+| `not_a_repo` | the project isn't in a git repository |
+| `no_git` | git isn't installed on the PC (422) |
+| `nothing_to_commit` | commit with nothing staged |
+| `no_remote` | push or pull without a remote |
+| `rejected` | the remote has commits this branch doesn't: pull first |
+| `auth` | git couldn't sign in to the remote; fix it on the PC |
+| `merge_conflict` | pull stopped with conflicts; `Status` lists them as `conflicted` |
+| `timeout` | git took too long (504); a push or pull may still have reached the remote |
+
+Other git failures (e.g. local changes a checkout would overwrite) are `conflict` with git's own message.
