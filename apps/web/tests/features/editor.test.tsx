@@ -247,6 +247,17 @@ describe("Editor screen", () => {
     typeOnHardware("x");
     fireEvent.pointerDown(screen.getByRole("button", { name: "Save" }));
     expect(send).toHaveBeenCalledWith({ type: "write", path: "a.py", content: "x", seq: 1 });
+    expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();             // nothing to run it with
+  });
+
+  it("runs the open file from the toolbar", () => {
+    const onRun = vi.fn();
+    const { sync, props } = setup();
+    sync.startSession("a.py");
+    const { rerender } = render(<EditorScreen {...props} onRun={onRun} />);
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Run" }));
+    expect(onRun).toHaveBeenCalledOnce();
+    rerender(<EditorScreen {...props} onRun={onRun} online={false} />);
     expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
   });
 });

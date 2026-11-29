@@ -232,6 +232,17 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     showView("edit");
   }
 
+  /**
+   * The editor's Run: the open file, with the last keystrokes saved first. They go on the same
+   * socket ahead of run.start, and the agent handles one message at a time, so the run sees them.
+   */
+  function runOpenFile() {
+    const path = sync.currentPath();
+    if (!path) return;
+    sync.flushNow();
+    if (run.runFile(path)) showView("run");
+  }
+
   /** Where a run failed: the file in the editor with the caret on that line. */
   function openAt(path: string, line: number) {
     openFile(path);
@@ -431,6 +442,7 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     },
     openFile,
     openAt,
+    runOpenFile,
     closeTab,
     createFile,
     createFolder,
