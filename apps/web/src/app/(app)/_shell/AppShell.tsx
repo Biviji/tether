@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { cx } from "@/components/cx";
 import { EmptyState } from "@/components/EmptyState";
 import { ToastProvider } from "@/components/Toast";
 import { useStore } from "@/core/store/createStore";
@@ -33,6 +34,7 @@ export interface AppShellProps {
 
 export function AppShell({ status, views = {}, banner, takeover }: AppShellProps) {
   const view = useStore(navigation, (s) => s.view);
+  const direction = useStore(navigation, (s) => s.direction);
   const placeholder = PLACEHOLDERS[view];
   return (
     <ToastProvider>
@@ -43,7 +45,14 @@ export function AppShell({ status, views = {}, banner, takeover }: AppShellProps
         ) : (
           <>
             {banner}
-            <main className={styles.main} id={`view-${view}`} aria-label={LABELS[view]}>
+            {/* A new element per view, so its slide-in plays on every switch. */}
+            <main
+              key={view}
+              className={cx(styles.main, styles.view)}
+              data-direction={direction}
+              id={`view-${view}`}
+              aria-label={LABELS[view]}
+            >
               {views[view] ?? <EmptyState title={placeholder.title}>{placeholder.text}</EmptyState>}
             </main>
             <BottomNav current={view} onSelect={showView} />

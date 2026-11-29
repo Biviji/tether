@@ -7,8 +7,13 @@ import { createStore } from "@/core/store/createStore";
 export const VIEWS = ["files", "edit", "git", "run"] as const;
 export type View = (typeof VIEWS)[number];
 
-export const navigation = createStore<{ view: View }>({ view: "files" });
+/** Which way the last switch went along the bottom bar: the new view slides in from that side. */
+export type Direction = "forward" | "back";
+
+export const navigation = createStore<{ view: View; direction: Direction }>({ view: "files", direction: "forward" });
 
 export function showView(view: View): void {
-  navigation.set({ view });
+  const from = navigation.get().view;
+  if (view === from) return;
+  navigation.set({ view, direction: VIEWS.indexOf(view) > VIEWS.indexOf(from) ? "forward" : "back" });
 }
