@@ -13,6 +13,8 @@ import { resolveConflicts } from "@/features/editor/conflicts";
 import { createSyncStore } from "@/features/editor/store";
 import { createGitApi, type GitApi } from "@/features/git/api";
 import { createGitStore } from "@/features/git/store";
+import { createRunApi, type RunApi } from "@/features/run/api";
+import { createRunStore } from "@/features/run/store";
 import { createTabsStore } from "@/features/editor/tabs";
 import { askForPath, askToConfirm, cancelDialogs } from "../_shell/dialogs";
 import { showView } from "../_shell/navigation";
@@ -25,6 +27,7 @@ import { showView } from "../_shell/navigation";
  *   socket ──messages──▶ session ──▶ editor sync store   (text + write ordering)
  *                           │──────▶ tabs store           (open files)
  *                           │──────▶ git store            (over HTTP, not the socket)
+ *                           │──────▶ run store            (run.* messages, history over HTTP)
  *                           │──────▶ explorer store       (file list)
  *                           └──────▶ connection store     (status pill, screens)
  */
@@ -39,6 +42,7 @@ export interface SessionDeps {
   createSocket?: (options: SocketOptions) => Socket;
   fetchListing?: () => Promise<FileListing>;
   git?: GitApi;
+  run?: RunApi;
   tabs?: ReturnType<typeof createTabsStore>;
   url?: string;
 }
@@ -63,6 +67,11 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
   const sync = createSyncStore({
     send: (message) => socket?.send(message) ?? false,
     isReady: () => socket?.ready ?? false,
+  });
+  const run = createRunStore({
+    api: deps.run ?? createRunApi(api),
+    send: (message) => socket?.send(message) ?? false,
+    notify: (message) => toast(message, { tone: "danger" }),
   });
 
   /** The open file came back from a merge with conflict markers: the Conflict screen shows. */
@@ -117,6 +126,7 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
       socket?.send({ type: "open", path, resume: true });
     }
     if (explorer.store.get().status !== "ready") loadFiles();
+    void run.resync();                                // runs went on without this phone
   }
 
   function onClose(retryAt: number) {
@@ -130,6 +140,7 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
       sync.releaseWrites();
       toast("Connection dropped during delete. Check the file list when it's back.", { tone: "danger" });
     }
+    run.disconnected();
     connection.closed(retryAt);
     // Never connected: maybe the link is wrong rather than the PC being off. Ask over HTTP.
     if (!connection.store.get().everConnected) loadFiles();
@@ -169,7 +180,17 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
       case "deleted":
         finishDelete(msg.path);
         break;
+      case "run.approval":
+      case "run.start":
+      case "run.output":
+      case "run.exit":
+        run.handleEvent(msg);
+        break;
       case "error":
+        if (msg.op === "run.start" || msg.op === "run.stop") {
+          run.failed(msg.message);
+          break;
+        }
         if (msg.op === "rename" && pendingRename) {
           pendingRename = null;
           sync.releaseWrites();
@@ -392,6 +413,7 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     sync,
     tabs,
     git,
+    run,
     conflict,
     resolveConflict,
     /** Compare line by line: back to the editor, where the markers are coloured. */

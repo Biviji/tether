@@ -1,5 +1,5 @@
 /**
- * WebSocket messages between the phone and the agent, protocol v0.3.
+ * WebSocket messages between the phone and the agent, protocol v0.5.
  * Written by hand from packages/protocol/events.schema.json (generated later, Phase 4).
  * PROTOCOL.md has the rules around them, most importantly the ordering rules.
  */
@@ -16,8 +16,14 @@ export type RenameMessage = { type: "rename"; path: string; to: string };
 export type DeleteMessage = { type: "delete"; path: string };
 export type CloseMessage = { type: "close" };
 export type PingMessage = { type: "ping" };
+/** "Running code" in PROTOCOL.md. `id` is chosen by the phone: 1 to 64 of A-Z a-z 0-9 - _. */
+export type RunKind = "file" | "tests" | "command";
+export type RunStartMessage = { type: "run.start"; id: string; kind: RunKind; path?: string; command?: string; cwd?: string };
+export type RunStopMessage = { type: "run.stop"; id: string };
 
-export type PhoneMessage = OpenMessage | WriteMessage | RenameMessage | DeleteMessage | CloseMessage | PingMessage;
+export type PhoneMessage =
+  | OpenMessage | WriteMessage | RenameMessage | DeleteMessage | CloseMessage | PingMessage | RunStartMessage
+  | RunStopMessage;
 
 // ---------------------------------------------------------------- agent -> phone
 export type HelloEvent = { type: "hello"; protocol: string; agent: string; root: string };
@@ -30,12 +36,27 @@ export type DeletedEvent = { type: "deleted"; path: string };
 export type ErrorCode = "invalid" | "not_found" | "conflict" | "unsupported" | "error";
 export type ErrorEvent = { type: "error"; code: ErrorCode; message: string; op?: PhoneMessage["type"] };
 export type PongEvent = { type: "pong" };
+/** The run waits for someone at the PC to allow it. */
+export type RunApprovalEvent = { type: "run.approval"; id: string; command: string; cwd: string };
+/** The run has started; `started` is ISO 8601. */
+export type RunStartedEvent = { type: "run.start"; id: string; command: string; cwd: string; started: string };
+/** `at`: how many characters of output came before `data`. */
+export type RunOutputEvent = { type: "run.output"; id: string; data: string; at: number };
+export type RunReason = "exited" | "stopped" | "timeout" | "denied" | "blocked" | "failed";
+export type RunFailure = "busy" | "invalid" | "not_found" | "unsupported" | "error";
+export type RunExitEvent = {
+  type: "run.exit"; id: string; reason: RunReason; code: number | null; duration: number; message?: string;
+  error?: RunFailure;
+};
+export type RunEvent = RunApprovalEvent | RunStartedEvent | RunOutputEvent | RunExitEvent;
 
 export type AgentEvent =
-  | HelloEvent | OpenedEvent | AckEvent | ExternalEvent | RenamedEvent | DeletedEvent | ErrorEvent | PongEvent;
+  | HelloEvent | OpenedEvent | AckEvent | ExternalEvent | RenamedEvent | DeletedEvent | ErrorEvent | PongEvent
+  | RunEvent;
 
 const AGENT_EVENT_TYPES = new Set<AgentEvent["type"]>([
-  "hello", "opened", "ack", "external", "renamed", "deleted", "error", "pong",
+  "hello", "opened", "ack", "external", "renamed", "deleted", "error", "pong", "run.approval", "run.start",
+  "run.output", "run.exit",
 ]);
 
 /**
