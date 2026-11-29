@@ -12,9 +12,12 @@
   justify-content: center;
   border-radius: var(--radius-button);
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;        /* no double-tap zoom wait: quick taps on a list count */
 }
 
 .mark {
+  transition: transform var(--duration-fast) var(--ease-out);
   --tint: 255 122 46;
   --rim: 255 214 176;
   position: relative;
@@ -67,9 +70,38 @@
   content: "–";
 }
 
+/* The box gives under the finger, and the tick springs in as it comes on. */
+.box:active:not(:disabled) .mark {
+  transform: scale(var(--scale-press));
+}
+
+.box[data-state="on"] .mark::after,
+.box[data-state="mixed"] .mark::after {
+  animation: tick-in var(--duration-glide) var(--ease-spring);
+}
+
+@keyframes tick-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark {
+    transition: none;
+  }
+
+  .box[data-state="on"] .mark::after,
+  .box[data-state="mixed"] .mark::after {
+    animation: none;
+  }
+}
+
 .box:disabled {
   cursor: default;
   opacity: 0.5;
+  transition: opacity var(--duration-base);
 }
 
 .box:focus-visible {
