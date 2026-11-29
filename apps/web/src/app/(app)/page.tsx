@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { initToken } from "@/core/session/token";
+import { hasMinor } from "@/core/socket/protocol";
 import { createStore, useStore } from "@/core/store/createStore";
 import { fitToVisualViewport, isIosBrowserTab, markHomeScreenApp } from "@/core/viewport";
 import { OfflineBanner } from "@/features/connection/components/OfflineBanner";
@@ -23,6 +24,8 @@ import { DiffScreen } from "@/features/git/screens/DiffScreen";
 import { HistoryScreen } from "@/features/git/screens/HistoryScreen";
 import { GitScreen } from "@/features/git/screens/GitScreen";
 import { InstallSheet } from "@/features/install/components/InstallSheet";
+import { RunLiveScreen } from "@/features/run/screens/RunLiveScreen";
+import { RunScreen } from "@/features/run/screens/RunScreen";
 import { createInstallStore } from "@/features/install/store";
 import { SearchScreen } from "@/features/search/screens/SearchScreen";
 import { createSession, type Session } from "./_session/session";
@@ -75,6 +78,10 @@ function ConnectedApp({ session }: { session: Session }) {
   const closeCommit = useCallback(() => setCommitting(false), []);
   const [gitPanel, setGitPanel] = useState<"branches" | "history" | null>(null);
   const closeGitPanel = useCallback(() => setGitPanel(null), []);
+  const [liveRun, setLiveRun] = useState<string | null>(null);
+  const closeLiveRun = useCallback(() => setLiveRun(null), []);
+  // Running code came in protocol 0.5; an older agent ignores run.* messages.
+  const runOutdated = connection.protocol !== null && !hasMinor(connection.protocol, 5);
   const searchInput = useRef<HTMLInputElement>(null);
   const files = useStore(session.explorer.store, (s) => s.files);
   const openSearch = () => {
@@ -184,6 +191,26 @@ function ConnectedApp({ session }: { session: Session }) {
               )}
               <ConfirmPushSheet git={session.git} />
               <PushedCard git={session.git} />
+            </>
+          ),
+          run: (
+            <>
+              <RunScreen
+                run={session.run}
+                online={status === "online"}
+                outdated={runOutdated}
+                project={root}
+                file={current}
+              />
+              {liveRun && (
+                <RunLiveScreen
+                  run={session.run}
+                  id={liveRun}
+                  online={status === "online"}
+                  onClose={closeLiveRun}
+                  onSwitch={setLiveRun}
+                />
+              )}
             </>
           ),
         }}

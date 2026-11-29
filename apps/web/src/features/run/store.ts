@@ -36,8 +36,8 @@ export interface RunStoreState {
   current: string | null;
   /** The run this phone asked for, until the agent answers. */
   asking: string | null;
-  /** Clear on the Run tab: the output of `id` before `at` is hidden. */
-  cleared: { id: string; at: number } | null;
+  /** Clear on the Run tab: the output of `id` before `at` is hidden, and how it ended if it had. */
+  cleared: { id: string; at: number; done: boolean } | null;
 }
 
 /** As much output as the agent keeps per run. */
@@ -121,6 +121,8 @@ export function createRunStore({ api, send, notify, newId = newRunId, now = () =
   /** Output that came after a gap, until the gap is fetched. */
   const later = new Map<string, Output>();
   const fetching = new Set<string>();
+  /** Restart on a run that is still going: it starts again once it has stopped. */
+  let restarting: string | null = null;
   /** Runs that changed while the history was loading: their news is newer than the reply. */
   let touched: Set<string> | null = null;
 
@@ -177,6 +179,10 @@ export function createRunStore({ api, send, notify, newId = newRunId, now = () =
         const { id, reason, code, duration, message } = event;
         if (find(id)) {
           upsert(id, { state: "done", reason, code, duration, ...(message ? { message } : {}) });
+          if (restarting === id) {
+            restarting = null;
+            rerun(id);
+          }
         } else if (store.get().asking === id) {
           // Refused before it started: only this phone hears about it, and it isn't in the history.
           store.set({ asking: null });
@@ -203,6 +209,15 @@ export function createRunStore({ api, send, notify, newId = newRunId, now = () =
     requests.set(id, request);
     store.set({ asking: id });
     return true;
+  }
+
+  /** The same run again: what was asked for when this phone started it, else its command line. */
+  function rerun(id: string): boolean {
+    const asked = requests.get(id);
+    if (asked) return start(asked);
+    const run = find(id);
+    if (!run) return false;
+    return start({ kind: "command", command: run.command, ...(run.cwd !== "." ? { cwd: run.cwd } : {}) });
   }
 
   async function loadHistory(): Promise<void> {
@@ -273,13 +288,19 @@ export function createRunStore({ api, send, notify, newId = newRunId, now = () =
     runTests: (path?: string) => start(path ? { kind: "tests", path } : { kind: "tests" }),
     runCommand: (command: string) => start({ kind: "command", command }),
 
-    /** The same run again: what was asked for when this phone started it, else its command line. */
-    rerun(id: string): boolean {
-      const asked = requests.get(id);
-      if (asked) return start(asked);
+    rerun,
+
+    /** Run it again; one still going is stopped first. */
+    restart(id: string): boolean {
       const run = find(id);
       if (!run) return false;
-      return start({ kind: "command", command: run.command, ...(run.cwd !== "." ? { cwd: run.cwd } : {}) });
+      if (run.state === "done") return rerun(id);
+      if (!send({ type: "run.stop", id })) {
+        notify("Not connected to your PC");
+        return false;
+      }
+      restarting = id;
+      return true;
     },
 
     stop(id: string): boolean {
@@ -291,7 +312,8 @@ export function createRunStore({ api, send, notify, newId = newRunId, now = () =
       const { current, output } = store.get();
       if (!current) return;
       const shown = output[current];
-      store.set({ cleared: { id: current, at: shown ? end(shown) : 0 } });
+      const done = find(current)?.state === "done";
+      store.set({ cleared: { id: current, at: shown ? end(shown) : 0, done } });
     },
 
     /** The socket is back: catch up on what happened meanwhile. */
@@ -303,6 +325,7 @@ export function createRunStore({ api, send, notify, newId = newRunId, now = () =
 
     /** The socket dropped: a start nobody answered won't be answered. */
     disconnected() {
+      restarting = null;
       store.set({ asking: null });
     },
 

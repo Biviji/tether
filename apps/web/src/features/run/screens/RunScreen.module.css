@@ -1,0 +1,104 @@
+/* Board: Run (info line, terminal panel, Run file / Tests / Stop / Clear). Also RunError's layout. */
+
+.screen {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.info {
+  height: var(--size-bar);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding: 0 var(--space-8);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  color: var(--color-muted);
+}
+
+.where {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel {
+  flex: 1;
+  min-height: 0;
+  margin: 0 var(--space-5);
+  padding: var(--space-7);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-radius: var(--radius-group);
+  background-color: var(--color-drop);
+  font-family: var(--font-code);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-code);
+  color: var(--color-body-soft);
+}
+
+.empty {
+  flex: 1;
+  margin: 0;
+  color: var(--color-muted-2);
+}
+
+/* The "›" line under the output: a command typed here runs on the PC. */
+.prompt {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--line-height-code);
+}
+
+.caret {
+  color: var(--color-accent-2);
+}
+
+.input {
+  all: unset;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  font: inherit;
+  color: var(--color-text);
+  caret-color: var(--color-accent);
+}
+
+.input::placeholder {
+  color: var(--color-faint);
+}
+
+.input:disabled {
+  cursor: default;
+}
+
+.actions {
+  flex: none;
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+
+/* Board .bt: 44px, a little tighter than the shared glass button. */
+.action {
+  flex: 1;
+  min-width: 0;
+  height: var(--size-key);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-key);
+  color: var(--color-text-soft);
+}
+
+.wide {
+  flex: 1.4;
+  color: var(--color-on-accent);
+}

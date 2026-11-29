@@ -80,3 +80,9 @@ export function isCompatible(protocol: string): boolean {
   const major = Number.parseInt(protocol.split(".")[0] ?? "", 10);
   return major === PROTOCOL_MAJOR;
 }
+
+/** True if an agent announcing `protocol` has what came in 0.`minor` (e.g. 5: running code). */
+export function hasMinor(protocol: string, minor: number): boolean {
+  const [major, rest] = protocol.split(".").map((part) => Number.parseInt(part, 10));
+  return major === PROTOCOL_MAJOR && (rest ?? 0) >= minor;
+}

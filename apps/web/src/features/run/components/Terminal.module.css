@@ -1,0 +1,28 @@
+/* The output panel of boards Run, RunLive and RunError, drawn by xterm.js. */
+
+.terminal {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-code);
+  font-size: var(--font-size-small);
+  color: var(--color-body-soft);
+  /* The panel's colour, which the xterm theme reads. */
+  background-color: inherit;
+}
+
+.terminal :global(.xterm),
+.terminal :global(.xterm-viewport) {
+  height: 100%;
+}
+
+/* xterm's viewport is black below the last full row; the panel's colour instead. */
+.terminal :global(.xterm .xterm-viewport) {
+  background-color: inherit;
+}
+
+.terminal :global(.xterm:focus),
+.terminal :global(.xterm-helper-textarea) {
+  outline: none;
+}
