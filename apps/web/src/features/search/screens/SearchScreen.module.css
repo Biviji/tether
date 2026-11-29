@@ -141,9 +141,12 @@
   border-radius: var(--radius-button);
   background: var(--color-card);
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--duration-fast) var(--ease-out), background var(--duration-fast);
 }
 
 .card:active {
+  transform: scale(var(--scale-press-row));
   background: var(--color-surface);
 }
 

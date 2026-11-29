@@ -35,6 +35,12 @@
   color: var(--color-muted);
   white-space: nowrap;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--duration-base) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+.tab:active {
+  transform: scale(var(--scale-press));
 }
 
 .tab:focus-visible {
@@ -56,6 +62,24 @@
   height: var(--size-tab-underline);
   border-radius: var(--size-tab-underline) var(--size-tab-underline) 0 0;
   background: var(--color-accent);
+  /* Drawn out from the middle as a tab comes on. */
+  animation: underline-in var(--duration-view) var(--ease-out-expo);
+}
+
+@keyframes underline-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .on::after {
+    animation: none;
+  }
+
+  .tab {
+    transition: none;
+  }
 }
 
 .icon {
