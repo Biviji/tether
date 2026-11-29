@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Tether desktop agent - HTTP API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     HTTP endpoints of apps/desktop-agent. Live editing happens over the WebSocket at
     /ws?t=<token>; its messages are defined in events.schema.json and PROTOCOL.md.
@@ -141,6 +141,28 @@ components:
       properties:
         target: { type: string }
         commits: { type: integer, description: How many commits arrived. }
+
+    Run:
+      type: object
+      required: [id, kind, command, cwd, state, started, duration, reason, code]
+      properties:
+        id: { type: string }
+        kind: { enum: [file, tests, command] }
+        command: { type: string, description: The command line it runs (or would run). }
+        cwd: { type: string, description: 'Project-relative folder, "." for the project root.' }
+        state: { enum: [waiting, running, done], description: waiting is waiting for approval on the PC. }
+        started: { type: string, format: date-time, description: When it was asked for. }
+        duration: { type: [number, "null"], description: Seconds; null until it is done. }
+        reason: { enum: [exited, stopped, timeout, denied, blocked, failed, null], description: As in run.exit; null until done. }
+        code: { type: [integer, "null"], description: Exit code when reason is exited. }
+    RunWithOutput:
+      allOf:
+        - $ref: "#/components/schemas/Run"
+        - type: object
+          required: [output, at]
+          properties:
+            output: { type: string, description: "The output so far: its last 100,000 characters." }
+            at: { type: integer, minimum: 0, description: How many characters came before output. }
 
   responses:
     GitError:
@@ -295,6 +317,39 @@ paths:
                 properties:
                   commits: { type: array, items: { $ref: "#/components/schemas/Commit" } }
         default: { $ref: "#/components/responses/GitError" }
+
+  /api/run/runs:
+    get:
+      operationId: run.history
+      security: [{ linkToken: [] }]
+      responses:
+        "200":
+          description: The last 50 runs since the agent started, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [runs]
+                properties:
+                  runs: { type: array, items: { $ref: "#/components/schemas/Run" } }
+
+  /api/run/runs/{id}:
+    get:
+      operationId: run.get
+      security: [{ linkToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The run and its output so far
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunWithOutput" }
+        "404":
+          description: No such run (code not_found)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 
   /:
     get:

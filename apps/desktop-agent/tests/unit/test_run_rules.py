@@ -1,0 +1,267 @@
+"""What may run without asking, how a request becomes a command, and the approval prompt."""
+from __future__ import annotations
+
+import io
+import json
+import os
+import sys
+import threading
+import unittest
+from pathlib import Path
+
+from core.errors import NotFoundError, UnsupportedError, ValidationError
+from infrastructure.console.prompt import ConsolePrompt
+from infrastructure.filesystem.path_validator import PathValidator
+from modules.terminal.approval import Answer, parse_answer
+from modules.terminal.commands import Planner, project_env
+from modules.terminal.models import RunRequest, join_command
+from modules.terminal.rules import Rules, SavedRules, Verdict, program_name, split_command
+from tests.helpers import TempProjectCase
+
+
+class SplitCommandTest(unittest.TestCase):
+    def test_spaces_and_quotes(self) -> None:
+        self.assertEqual(split_command("  python  agent.py --port 8000 "), ["python", "agent.py", "--port", "8000"])
+        self.assertEqual(split_command('pytest -k "a and b" \'x y\''), ["pytest", "-k", "a and b", "x y"])
+        self.assertEqual(split_command('echo ""'), ["echo", ""])
+
+    def test_no_shell_and_no_escapes(self) -> None:
+        self.assertEqual(split_command(r"python C:\work\a.py | more && del x"),
+                         ["python", r"C:\work\a.py", "|", "more", "&&", "del", "x"])
+
+    def test_refuses_broken_lines(self) -> None:
+        for line in ("", "   ", 'echo "open', "a\x00b"):
+            with self.assertRaises(ValidationError, msg=line):
+                split_command(line)
+
+    def test_join_splits_back_the_same(self) -> None:
+        for tokens in (["python", "a b.py"], ["echo", 'say "hi"'], ["x", ""]):
+            self.assertEqual(split_command(join_command(tokens)), tokens)
+
+    def test_program_names(self) -> None:
+        self.assertEqual(program_name(r"C:\Python311\python.exe"), "python")
+        self.assertEqual(program_name("py"), "python")
+        self.assertEqual(program_name("NPM.CMD"), "npm")
+        self.assertEqual(program_name("/usr/bin/python3"), "python")
+
+
+class RulesTest(TempProjectCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.paths = PathValidator(self.root, self.settings.ignored_dirs)
+        self.rules_file = self.root.parent / f"{self.root.name}-rules.json"
+        self.addCleanup(lambda: self.rules_file.unlink(missing_ok=True))
+        self.saved = SavedRules(self.rules_file, self.root)
+        self.rules = Rules(self.saved, self._in_project)
+
+    def _in_project(self, path: Path) -> bool:
+        try:
+            self.paths.resolve(os.path.relpath(path, self.root))
+            return True
+        except (ValidationError, ValueError):
+            return False
+
+    def check(self, line: str, cwd: Path | None = None) -> Verdict:
+        return self.rules.check(split_command(line), cwd or self.root)
+
+    def test_built_in_allowed(self) -> None:
+        for line in ("python -m pytest -q", "pytest tests/", "py -m unittest", "npm test", "npm run build --watch",
+                     "npm start", "python3 -m pytest"):
+            self.assertIs(self.check(line), Verdict.ALLOW, line)
+
+    def test_project_scripts_are_allowed(self) -> None:
+        self.make_file("app/agent.py")
+        self.assertIs(self.check("python app/agent.py --port 1"), Verdict.ALLOW)
+        self.assertIs(self.check("python agent.py", self.root / "app"), Verdict.ALLOW)
+        self.assertIs(self.check("node app/server.mjs"), Verdict.ALLOW)
+
+    def test_anything_else_asks(self) -> None:
+        for line in ("python -c print(1)", "python ../outside.py", "python .git/hooks/x.py", "pip install requests",
+                     "git push", "npm install", "npx something", "python", "node -e 1", "notepad"):
+            self.assertIs(self.check(line), Verdict.ASK, line)
+
+    def test_a_program_given_as_a_path_always_asks(self) -> None:
+        self.make_file("agent.py")
+        self.assertIs(self.check(r"C:\Downloads\python.exe agent.py"), Verdict.ASK)
+        self.assertIs(self.check("./node_modules/.bin/pytest"), Verdict.ASK)
+        self.assertFalse(Rules.can_remember(["/usr/bin/npm", "test"]))
+        self.assertTrue(Rules.can_remember(["npm", "test"]))
+
+    def test_blocked_whatever_the_case(self) -> None:
+        for line in ("rm -rf /", "RM -RF build", "del /S *.py", "Remove-Item -Recurse x", "shutdown /s", "format C:"):
+            self.assertIs(self.check(line), Verdict.BLOCK, line)
+
+    def test_always_allowed_commands_are_saved_per_project(self) -> None:
+        self.assertIs(self.check("pip install -r requirements.txt"), Verdict.ASK)
+        self.saved.allow(["pip.exe", "install", "-r", "requirements.txt"])
+        self.saved.allow(["pip", "install", "-r", "requirements.txt"])           # once is enough
+        self.assertIs(self.check("pip install -r requirements.txt"), Verdict.ALLOW)
+        self.assertIs(self.check("pip install -r requirements.txt --upgrade"), Verdict.ALLOW)
+        self.assertIs(self.check("pip install requests"), Verdict.ASK)
+        data = json.loads(self.rules_file.read_text(encoding="utf-8"))
+        self.assertEqual(data["projects"][str(self.root)]["allow"], [["pip", "install", "-r", "requirements.txt"]])
+        other = Rules(SavedRules(self.rules_file, self.root / "other"), self._in_project)
+        self.assertIs(other.check(["pip", "install", "-r", "requirements.txt"], self.root), Verdict.ASK)
+
+    def test_hand_written_block_rules_count(self) -> None:
+        self.rules_file.write_text(json.dumps({"projects": {str(self.root): {"block": [["npm", "run", "deploy"]]}}}))
+        self.assertIs(self.check("npm run deploy --prod"), Verdict.BLOCK)
+        self.assertIs(self.check("npm run build"), Verdict.ALLOW)
+
+    def test_a_broken_rules_file_is_no_rules(self) -> None:
+        self.rules_file.write_text("{not json")
+        self.assertIs(self.check("pip list"), Verdict.ASK)
+        self.saved.allow(["pip", "list"])                                         # and saving still works
+        self.assertIs(self.check("pip list"), Verdict.ALLOW)
+
+
+class FakePlanner(Planner):
+    """Every program is "found" at a fixed place: these tests are about the command lines."""
+
+    def program(self, name: str) -> str:
+        return f"/bin/{name}"
+
+
+class PlannerTest(TempProjectCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.planner = FakePlanner(PathValidator(self.root, self.settings.ignored_dirs), base_env={"PATH": ""})
+
+    def plan(self, **fields: str):
+        return self.planner.plan(RunRequest(id="r1", **fields))  # type: ignore[arg-type]
+
+    def test_run_a_file(self) -> None:
+        self.make_file("sol/two_sum.py")
+        plan = self.plan(kind="file", path="sol/two_sum.py")
+        self.assertEqual(plan.tokens, ("python", "sol/two_sum.py"))
+        self.assertEqual(plan.argv, ("/bin/python", "sol/two_sum.py"))
+        self.assertEqual((plan.cwd, plan.cwd_label, plan.command), (self.root, ".", "python sol/two_sum.py"))
+        self.make_file("web/app.mjs")
+        self.assertEqual(self.plan(kind="file", path="web/app.mjs", cwd="web").tokens, ("node", "app.mjs"))
+
+    def test_files_it_cant_run(self) -> None:
+        self.make_file("notes.txt")
+        with self.assertRaises(UnsupportedError):
+            self.plan(kind="file", path="notes.txt")
+        with self.assertRaises(NotFoundError):
+            self.plan(kind="file", path="missing.py")
+        with self.assertRaises(ValidationError):
+            self.plan(kind="file", path="../elsewhere.py")
+
+    def test_run_tests(self) -> None:
+        self.assertEqual(self.plan(kind="tests").tokens, ("python", "-m", "pytest", "-q"))
+        self.make_file("tests/test_a.py")
+        self.assertEqual(self.plan(kind="tests", path="tests/test_a.py").tokens,
+                         ("python", "-m", "pytest", "-q", "tests/test_a.py"))
+
+    def test_npm_tests_for_a_javascript_project(self) -> None:
+        self.make_file("package.json", json.dumps({"scripts": {"test": "vitest"}}))
+        self.assertEqual(self.plan(kind="tests").tokens, ("npm", "test"))
+        self.make_file("requirements.txt")
+        self.assertEqual(self.plan(kind="tests").tokens[:3], ("python", "-m", "pytest"))
+
+    def test_the_folder_stays_in_the_project(self) -> None:
+        (self.root / "sub").mkdir()
+        self.assertEqual(self.plan(kind="command", command="ls", cwd="sub").cwd_label, "sub")
+        for cwd in ("..", ".git", "nope", "/"):
+            with self.assertRaises((ValidationError, NotFoundError), msg=cwd):
+                self.plan(kind="command", command="ls", cwd=cwd)
+
+    def test_a_typed_command(self) -> None:
+        plan = self.plan(kind="command", command='pytest -k "two sum"')
+        self.assertEqual(plan.argv, ("/bin/pytest", "-k", "two sum"))
+        self.assertEqual(plan.command, 'pytest -k "two sum"')
+        with self.assertRaises(ValidationError):
+            self.plan(kind="command", command="  ")
+
+    def test_batch_programs_never_get_cmd_syntax(self) -> None:
+        class Cmd(Planner):
+            def program(self, name: str) -> str:
+                return f"C:/nodejs/{name}.cmd"
+        planner = Cmd(PathValidator(self.root, self.settings.ignored_dirs), base_env={"PATH": ""})
+        for line in ("npm run build & calc", "npm test | more", "npm run x -- %PATH%"):
+            with self.assertRaises(UnsupportedError, msg=line):
+                planner.plan(RunRequest(id="r", kind="command", command=line))
+        self.assertEqual(planner.plan(RunRequest(id="r", kind="command", command='npm run "my build"')).argv[1:],
+                         ("run", "my build"))
+
+    def test_the_projects_venv_comes_first(self) -> None:
+        self.make_file(".venv/pyvenv.cfg", "home = x\n")
+        env = project_env(self.root, {"PATH": "/usr/bin", "PYTHONHOME": "/x"})
+        bin_dir = self.root / ".venv" / ("Scripts" if sys.platform == "win32" else "bin")
+        self.assertEqual(env["PATH"].split(os.pathsep)[0], str(bin_dir))
+        self.assertEqual(env["VIRTUAL_ENV"], str(self.root / ".venv"))
+        self.assertNotIn("PYTHONHOME", env)
+        self.assertEqual((env["PYTHONUNBUFFERED"], env["PYTHONUTF8"]), ("1", "1"))
+
+    def test_never_the_agents_own_venv(self) -> None:
+        if sys.prefix == sys.base_prefix:
+            self.skipTest("the tests don't run in a venv")
+        own = str(Path(sys.prefix) / ("Scripts" if sys.platform == "win32" else "bin"))
+        env = project_env(self.root, {"PATH": os.pathsep.join([own, "/usr/bin"]), "VIRTUAL_ENV": sys.prefix})
+        self.assertEqual(env["PATH"], "/usr/bin")
+        self.assertNotIn("VIRTUAL_ENV", env)
+
+
+class ApprovalAnswerTest(unittest.TestCase):
+    def test_only_a_clear_yes_allows(self) -> None:
+        self.assertIs(parse_answer("y", can_remember=True), Answer.ONCE)
+        self.assertIs(parse_answer(" YES ", can_remember=True), Answer.ONCE)
+        self.assertIs(parse_answer("a", can_remember=True), Answer.ALWAYS)
+        self.assertIs(parse_answer("always", can_remember=False), Answer.DENY)
+        for line in ("", "n", "yy", "ok", "sure"):
+            self.assertIs(parse_answer(line, can_remember=True), Answer.DENY, line)
+
+
+class FakeTerminal(io.StringIO):
+    """stdin of a terminal: lines arrive when typed."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._lines: list[str] = []
+        self._ready = threading.Condition()
+
+    def isatty(self) -> bool:
+        return True
+
+    def type(self, line: str) -> None:
+        with self._ready:
+            self._lines.append(line)
+            self._ready.notify()
+
+    def readline(self, size: int = -1) -> str:                 # type: ignore[override]
+        with self._ready:
+            self._ready.wait_for(lambda: bool(self._lines))
+            return self._lines.pop(0)
+
+
+class ConsolePromptTest(unittest.TestCase):
+    def test_answers_and_timeouts(self) -> None:
+        stdin, out = FakeTerminal(), io.StringIO()
+        prompt = ConsolePrompt(stdin, out)
+        self.assertTrue(prompt.interactive)
+        threading.Timer(0.1, stdin.type, ["y\n"]).start()
+        self.assertEqual(prompt.ask("Allow? ", timeout=5), "y")
+        self.assertIn("Allow? ", out.getvalue())
+        self.assertIsNone(prompt.ask("Again? ", timeout=0.3))       # nobody answers
+        stdin.type("late\n")                                         # typed after it gave up
+        threading.Timer(0.3, stdin.type, ["n\n"]).start()
+        self.assertEqual(prompt.ask("Third? ", timeout=5), "n")      # the stray line is ignored
+
+    def test_cancel(self) -> None:
+        prompt = ConsolePrompt(FakeTerminal(), io.StringIO())
+        cancel = threading.Event()
+        threading.Timer(0.1, cancel.set).start()
+        self.assertIsNone(prompt.ask("Allow? ", timeout=5, cancel=cancel))
+
+    def test_end_of_input_or_no_terminal(self) -> None:
+        self.assertFalse(ConsolePrompt(io.StringIO(""), io.StringIO()).interactive)
+        closed = FakeTerminal()
+        closed.type("")                                              # Ctrl+Z / Ctrl+D
+        prompt = ConsolePrompt(closed, io.StringIO())
+        self.assertIsNone(prompt.ask("Allow? ", timeout=5))
+        self.assertFalse(prompt.interactive)
+
+
+if __name__ == "__main__":
+    unittest.main()

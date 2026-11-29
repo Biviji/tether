@@ -15,6 +15,8 @@ from __future__ import annotations
 import argparse
 import io
 import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import TextIO
 
@@ -23,9 +25,10 @@ from fastapi import FastAPI
 
 from api.dependencies import Services
 from api.errors import install_error_handlers
-from api.routers import files, git, health, sync, web
+from api.routers import files, git, health, sync, terminal, web
 from config import AGENT_VERSION, Settings
 from core.logging import setup_logging
+from infrastructure.console.prompt import ConsolePrompt
 from infrastructure.filesystem.local_fs import LocalFileSystem
 from infrastructure.filesystem.path_validator import PathValidator
 from infrastructure.git.git_cli import GitCli
@@ -35,6 +38,10 @@ from modules.connections.service import ConnectionRegistry, build_pairing
 from modules.files.service import FileService
 from modules.git.service import GitService
 from modules.sync.service import SyncService
+from modules.terminal.approval import ConsoleApprover
+from modules.terminal.commands import Planner
+from modules.terminal.rules import Rules, SavedRules
+from modules.terminal.service import TerminalService
 
 
 def build_services(settings: Settings, token: str) -> Services:
@@ -46,6 +53,7 @@ def build_services(settings: Settings, token: str) -> Services:
         max_file_bytes=settings.max_file_bytes,
         max_listed_files=settings.max_listed_files,
     )
+    planner = Planner(paths)
     return Services(
         settings=settings,
         auth=AuthService(token),
@@ -53,14 +61,27 @@ def build_services(settings: Settings, token: str) -> Services:
         sync=SyncService(files_service, agent_version=AGENT_VERSION),
         connections=ConnectionRegistry(),
         git=GitService(GitCli(settings.project_root), paths),
+        terminal=TerminalService(
+            planner,
+            Rules(SavedRules(settings.rules_file, settings.project_root), planner.in_project),
+            ConsoleApprover(ConsolePrompt(sys.stdin, sys.stdout)),   # asks in the agent's own terminal
+            timeout=settings.run_timeout,
+        ),
     )
 
 
 def create_app(settings: Settings, token: str) -> FastAPI:
-    app = FastAPI(title="Tether desktop agent", docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.services = build_services(settings, token)
+    services = build_services(settings, token)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        yield
+        services.terminal.stop_all()       # nothing started from the phone outlives the agent
+
+    app = FastAPI(title="Tether desktop agent", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app.state.services = services
     install_error_handlers(app)
-    for router in (health.router, files.router, git.router, sync.router, web.router):
+    for router in (health.router, files.router, git.router, terminal.router, sync.router, web.router):
         app.include_router(router)
     web.mount_web(app, settings)           # last: the frontend's catch-all must not shadow the API
     return app
