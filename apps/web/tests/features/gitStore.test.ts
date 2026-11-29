@@ -43,16 +43,97 @@ function memoryStorage(initial: Record<string, string> = {}) {
 describe("git store", () => {
   it("runs one action at a time", async () => {
     let release!: () => void;
-    const api = fakeApi({ stage: vi.fn(() => new Promise<GitStatus>((r) => { release = () => r(STATUS); })) });
+    const api = fakeApi({ push: vi.fn(() => new Promise<never>((_, reject) => { release = () => reject(new Error("x")); })) });
     const git = createGitStore(api, null);
     await git.refresh();
-    const first = git.toggle("b.py");
-    expect(git.store.get().busy).toBe("stage");
+    const first = git.push();
+    expect(git.store.get().busy).toBe("push");
     await expect(git.commit()).rejects.toMatchObject({ code: "busy" });
     expect(api.commit).not.toHaveBeenCalled();
     release();
-    await first;
+    await first.catch(() => undefined);
     expect(git.store.get().busy).toBeNull();
+  });
+
+  it("flips a checkbox on the tap, before the PC answers, and keeps the list usable", async () => {
+    const answers: Array<(s: GitStatus) => void> = [];
+    const api = fakeApi({ stage: vi.fn(() => new Promise<GitStatus>((r) => answers.push(r))) });
+    const git = createGitStore(api, null);
+    await git.refresh();
+    const tap = git.toggle("b.py");
+    expect(git.store.get().staging).toEqual({ "b.py": true });
+    expect(git.store.get().busy).toBeNull();                       // nothing greys out
+    await Promise.resolve();
+    const staged = { ...STATUS, files: [STATUS.files[0], { path: "b.py", staged: "modified" as const, unstaged: null }] };
+    answers[0](staged);
+    await tap;
+    expect(git.store.get().staging).toEqual({});                   // the PC's status takes over
+    expect(git.store.get().status).toEqual(staged);
+  });
+
+  it("sends quick taps on several files one after another, in order", async () => {
+    const answers: Array<() => void> = [];
+    const api = fakeApi({ stage: vi.fn(() => new Promise<GitStatus>((r) => answers.push(() => r(STATUS)))) });
+    const git = createGitStore(api, null);
+    await git.refresh();
+    const taps = [git.toggle("a.py"), git.toggle("b.py")];
+    expect(git.store.get().staging).toEqual({ "a.py": false, "b.py": true });
+    await vi.waitFor(() => expect(api.stage).toHaveBeenCalledTimes(1));
+    expect(api.stage).toHaveBeenLastCalledWith(["a.py"], false);
+    answers[0]();
+    await vi.waitFor(() => expect(api.stage).toHaveBeenCalledTimes(2));
+    expect(api.stage).toHaveBeenLastCalledWith(["b.py"], true);
+    expect(git.store.get().staging).toEqual({ "b.py": true });     // still on until the PC says so
+    answers[1]();
+    await Promise.all(taps);
+    expect(git.store.get().staging).toEqual({});
+  });
+
+  it("sends a box tapped twice before its turn as it ends up", async () => {
+    let release!: () => void;
+    const api = fakeApi({
+      stage: vi.fn()
+        .mockImplementationOnce(() => new Promise<GitStatus>((r) => { release = () => r(STATUS); }))
+        .mockImplementation(async () => STATUS),
+    });
+    const git = createGitStore(api, null);
+    await git.refresh();
+    const first = git.toggle("a.py");                              // a.py goes first
+    const on = git.toggle("b.py");
+    const off = git.toggle("b.py");                                // b.py: on, then off again
+    expect(off).toBe(on);
+    expect(git.store.get().staging["b.py"]).toBe(false);
+    await vi.waitFor(() => expect(api.stage).toHaveBeenCalledTimes(1));
+    release();
+    await Promise.all([first, on]);
+    expect(api.stage).toHaveBeenCalledTimes(2);
+    expect(api.stage).toHaveBeenLastCalledWith(["b.py"], false);
+  });
+
+  it("puts the box back when the PC refuses", async () => {
+    const api = fakeApi({ stage: vi.fn(async () => { throw new ApiError(409, "index.lock exists", "git_failed"); }) });
+    const git = createGitStore(api, null);
+    await git.refresh();
+    const tap = git.toggle("b.py");
+    expect(git.store.get().staging).toEqual({ "b.py": true });
+    await expect(tap).rejects.toMatchObject({ code: "git_failed" });
+    expect(git.store.get().staging).toEqual({});
+    expect(api.status).toHaveBeenCalledTimes(2);                   // and reads what the PC has
+  });
+
+  it("commits once the ticks made just before have reached the PC", async () => {
+    let release!: () => void;
+    const api = fakeApi({ stage: vi.fn(() => new Promise<GitStatus>((r) => { release = () => r(STATUS); })) });
+    const git = createGitStore(api, null);
+    await git.refresh();
+    git.setMessage("Fix");
+    void git.toggle("b.py");
+    const commit = git.commit();
+    await Promise.resolve();
+    expect(api.commit).not.toHaveBeenCalled();
+    release();
+    await commit;
+    expect(api.commit).toHaveBeenCalledWith("Fix");
   });
 
   it("toggles a fully staged file off and anything else on", async () => {

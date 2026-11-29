@@ -23,8 +23,12 @@ export function markOf(change: Change): Mark {
   }
 }
 
-/** The checkbox: on, off, or mixed when only some of the file's changes are staged. */
-export function stageState(change: Change): "on" | "off" | "mixed" {
+/**
+ * The checkbox: on, off, or mixed when only some of the file's changes are staged. `tapped` is a
+ * tap the PC hasn't confirmed yet (GitState.staging), which the box shows meanwhile.
+ */
+export function stageState(change: Change, tapped?: boolean): "on" | "off" | "mixed" {
+  if (tapped !== undefined) return tapped ? "on" : "off";
   if (change.staged === null) return "off";
   return change.unstaged === null ? "on" : "mixed";
 }

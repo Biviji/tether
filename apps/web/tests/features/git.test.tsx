@@ -80,7 +80,7 @@ describe("git changes", () => {
   });
 
   it("shows partly staged files as mixed", () => {
-    expect(STATUS.files.map(stageState)).toEqual(["on", "off", "mixed"]);
+    expect(STATUS.files.map((change) => stageState(change))).toEqual(["on", "off", "mixed"]);
   });
 
   it("puts removed lines next to the lines that replaced them", () => {
@@ -114,6 +114,16 @@ describe("Git screen", () => {
     expect(api.stage).toHaveBeenCalledWith(["apps/desktop-agent/agent.py"], false);
     await userEvent.click(screen.getByRole("checkbox", { name: "Stage README.md" }));   // mixed: stage the rest
     expect(api.stage).toHaveBeenLastCalledWith(["README.md"], true);
+  });
+
+  it("ticks the box on the tap, and keeps the others usable while the PC catches up", async () => {
+    const api = fakeApi({ stage: vi.fn(() => new Promise<GitStatus>(() => {})) });   // the PC never answers
+    renderGit(api);
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Stage router.py" }));
+    const box = screen.getByRole("checkbox", { name: "Unstage router.py" });
+    expect(box).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("checkbox", { name: "Unstage agent.py" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Commit 3 files" })).toBeEnabled();
   });
 
   it("opens a file's diff", async () => {
