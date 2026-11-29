@@ -261,6 +261,18 @@
   --duration-base: 0.25s;
   --duration-flash: 0.9s;           /* a tree row flashing after "show open file" */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-view: 0.34s;           /* a view sliding in after a tab switch */
+  --duration-push: 0.38s;           /* a screen pushed over the view (Diff, History, RunLive…) */
+  --duration-leave: 0.2s;           /* anything going away: quicker than coming in */
+  --duration-glide: 0.42s;          /* the bottom bar's highlight moving to another tab */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);   /* fast start, long soft landing */
+  --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1); /* a small overshoot, then settles */
+  --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
+  --motion-view-shift: 22px;        /* how far a view travels as it slides in */
+  --motion-push-shift: 48px;
+  --motion-sheet-shift: 100%;       /* a sheet leaves all the way down */
+  --scale-press: 0.94;              /* a nav item or tab while the finger is on it */
+  --scale-press-row: 0.985;         /* a list row while pressed: barely, it's wide */
 
   /* ---- Textures (the "glass" look) ---- */
   --tex-ripple: repeating-radial-gradient(circle at 100% 0, rgb(255 255 255 / 7%) 0 1px, transparent 1px 7px);
