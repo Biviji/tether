@@ -24,6 +24,7 @@ import { DiffScreen } from "@/features/git/screens/DiffScreen";
 import { HistoryScreen } from "@/features/git/screens/HistoryScreen";
 import { GitScreen } from "@/features/git/screens/GitScreen";
 import { InstallSheet } from "@/features/install/components/InstallSheet";
+import { RunHistoryScreen } from "@/features/run/screens/RunHistoryScreen";
 import { RunLiveScreen } from "@/features/run/screens/RunLiveScreen";
 import { RunScreen } from "@/features/run/screens/RunScreen";
 import { createInstallStore } from "@/features/install/store";
@@ -80,6 +81,8 @@ function ConnectedApp({ session }: { session: Session }) {
   const closeGitPanel = useCallback(() => setGitPanel(null), []);
   const [liveRun, setLiveRun] = useState<string | null>(null);
   const closeLiveRun = useCallback(() => setLiveRun(null), []);
+  const [runHistory, setRunHistory] = useState(false);
+  const closeRunHistory = useCallback(() => setRunHistory(false), []);
   // Running code came in protocol 0.5; an older agent ignores run.* messages.
   const runOutdated = connection.protocol !== null && !hasMinor(connection.protocol, 5);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -201,7 +204,11 @@ function ConnectedApp({ session }: { session: Session }) {
                 outdated={runOutdated}
                 project={root}
                 file={current}
+                files={files}
+                onHistory={() => setRunHistory(true)}
+                onOpenAt={session.openAt}
               />
+              {runHistory && <RunHistoryScreen run={session.run} onOpen={setLiveRun} onClose={closeRunHistory} />}
               {liveRun && (
                 <RunLiveScreen
                   run={session.run}

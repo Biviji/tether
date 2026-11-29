@@ -232,6 +232,12 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     showView("edit");
   }
 
+  /** Where a run failed: the file in the editor with the caret on that line. */
+  function openAt(path: string, line: number) {
+    openFile(path);
+    if (sync.currentPath() === path) sync.goTo(line);
+  }
+
   function closeTab(path: string) {
     if (path !== sync.currentPath()) {
       tabs.close(path);
@@ -424,6 +430,7 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
       stop();
     },
     openFile,
+    openAt,
     closeTab,
     createFile,
     createFolder,

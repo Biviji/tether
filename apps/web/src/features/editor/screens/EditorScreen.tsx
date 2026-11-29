@@ -2,7 +2,7 @@
 
 import { redo, undo } from "@codemirror/commands";
 import type { EditorState } from "@codemirror/state";
-import type { EditorView } from "@codemirror/view";
+import { EditorView } from "@codemirror/view";
 import { useEffect, useRef, useState } from "react";
 import { EmptyState } from "@/components/EmptyState";
 import { IconButton } from "@/components/IconButton";
@@ -49,7 +49,7 @@ export interface EditorScreenProps {
  * knows about code. A hardware keyboard still works.
  */
 export function EditorScreen({ sync, tabs, online, project, onRename, onDelete, onBrowse, onSwitch, onCloseTab, onShowInTree }: EditorScreenProps) {
-  const { path, text, version, unsaved, loaded } = useStore(sync.store);
+  const { path, text, version, unsaved, loaded, goto } = useStore(sync.store);
   const { paths: open, previews } = useStore(tabs.store);
   const [showAll, setShowAll] = useState(false);
   const view = useRef<EditorView | null>(null);
@@ -58,6 +58,16 @@ export function EditorScreen({ sync, tabs, online, project, onRename, onDelete, 
   const [suggestions, setSuggestions] = useState<string[]>([]);
   /** The names around the caret, worked out once per text and caret position. */
   const typing = useRef<{ text: string; caret: number; prefix: string; words: Vocabulary } | null>(null);
+
+  // Asked to show a line (e.g. where a run failed): once the file's text is in.
+  useEffect(() => {
+    const editor = view.current;
+    if (goto === null || !loaded || !editor) return;
+    const doc = editor.state.doc;
+    const at = doc.line(Math.min(Math.max(1, goto), doc.lines)).from;
+    editor.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) });
+    sync.wentTo();
+  }, [goto, loaded, version, sync]);
 
   useEffect(() => {
     if (!hint) return;

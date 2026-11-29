@@ -154,6 +154,7 @@
   --font-size-code: 12.5px;
   --font-size-ui: 13px;
   --font-size-label: 14px;
+  --font-size-command: 13.5px;       /* a command line in a list (board RunHistory) */
   --font-size-body: 14.5px;
   --font-size-button-lg: 15px;
   --font-size-input: 15.5px;
@@ -250,6 +251,9 @@
   --size-diff-mark: 18px;
   --size-stage-box: 22px;           /* the staged checkbox on Git */
   --size-commit-message: 96px;
+  --size-run-row: 62px;             /* one run on RunHistory */
+  --size-run-open: 52px;            /* Open … at line … on RunError */
+  --size-run-action: 48px;          /* Copy error and Run again on RunError */
   --size-app-icon: 56px;            /* the home-screen icon on the Install sheet */  /* board Splash: the space around the 111px mark */
 
   /* ---- Motion ---- */

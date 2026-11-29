@@ -1,0 +1,161 @@
+/* Board: RunHistory (back + title, one .rw row per run). Over the header, like RunLive. */
+
+.screen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--z-nav);
+  max-width: var(--size-app-max);
+  height: calc(var(--app-height, 100dvh) - var(--size-nav) - var(--safe-bottom-bar));
+  margin: 0 auto;
+  padding-top: var(--safe-top-bar);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
+}
+
+.header {
+  height: var(--size-header);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-5) 0 var(--space-3);
+}
+
+.title {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-sheet-title);
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.list {
+  margin: 0;
+  padding: var(--space-4) 0 var(--space-8);
+  list-style: none;
+}
+
+.row {
+  all: unset;
+  box-sizing: border-box;
+  width: calc(100% - 2 * var(--space-5));
+  height: var(--size-run-row);
+  margin: 0 var(--space-5) var(--space-4);
+  padding: 0 var(--space-6);
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  font-family: var(--font-ui);
+  cursor: pointer;
+}
+
+.row [data-tone="grey"] {
+  color: var(--color-muted);
+}
+
+.row [data-tone="orange"] {
+  color: var(--color-accent-3);
+}
+
+.row [data-tone="green"] {
+  color: var(--color-ok-2);
+}
+
+.row [data-tone="red"] {
+  color: var(--pill-bad-corner);
+}
+
+.row:active {
+  background: var(--color-raised);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--color-accent-3);
+  outline-offset: 2px;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.command {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-code);
+  font-size: var(--font-size-command);
+  font-weight: var(--weight-medium);
+  color: var(--color-text);
+}
+
+.meta {
+  font-size: var(--font-size-small);
+  color: var(--color-muted-2);
+}
+
+.state {
+  flex: none;
+  font-size: var(--font-size-small);
+  font-weight: var(--weight-medium);
+  color: var(--color-muted);
+}
+
+.state[data-verdict="running"],
+.state[data-verdict="waiting"] {
+  color: var(--color-accent-3);
+}
+
+.state[data-verdict="passed"] {
+  color: var(--color-ok);
+}
+
+.state[data-verdict="failed"],
+.state[data-verdict="timeout"],
+.state[data-verdict="denied"],
+.state[data-verdict="blocked"] {
+  color: var(--color-danger-2);
+}
+
+/* The running row's arrows turn, as on the board. */
+.spin > svg {
+  animation: run-spin 1.2s linear infinite;
+}
+
+@keyframes run-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin > svg {
+    animation: none;
+  }
+}
+
+.note {
+  margin: var(--space-9) var(--space-8);
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  color: var(--color-muted);
+}
