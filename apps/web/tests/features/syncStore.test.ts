@@ -224,3 +224,19 @@ describe("sync store", () => {
     expect(sent).toEqual([]);
   });
 });
+
+describe("go to line", () => {
+  it("is asked for the open file and cleared by another file or once done", () => {
+    const { sync } = setup();
+    sync.goTo(3);
+    expect(sync.store.get().goto).toBeNull();                 // nothing open
+    sync.startSession("a.py");
+    sync.goTo(3);
+    expect(sync.store.get().goto).toBe(3);
+    sync.wentTo();
+    expect(sync.store.get().goto).toBeNull();
+    sync.goTo(7);
+    sync.startSession("b.py");
+    expect(sync.store.get().goto).toBeNull();
+  });
+});

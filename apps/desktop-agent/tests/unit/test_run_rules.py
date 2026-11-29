@@ -1,6 +1,7 @@
 """What may run without asking, how a request becomes a command, and the approval prompt."""
 from __future__ import annotations
 
+import asyncio
 import io
 import json
 import os
@@ -12,7 +13,7 @@ from pathlib import Path
 from core.errors import NotFoundError, UnsupportedError, ValidationError
 from infrastructure.console.prompt import ConsolePrompt
 from infrastructure.filesystem.path_validator import PathValidator
-from modules.terminal.approval import Answer, parse_answer
+from modules.terminal.approval import NO_TERMINAL, Answer, ApprovalRequest, ConsoleApprover, parse_answer
 from modules.terminal.commands import Planner, project_env
 from modules.terminal.models import RunRequest, join_command
 from modules.terminal.rules import Rules, SavedRules, Verdict, program_name, split_command
@@ -261,6 +262,14 @@ class ConsolePromptTest(unittest.TestCase):
         prompt = ConsolePrompt(closed, io.StringIO())
         self.assertIsNone(prompt.ask("Allow? ", timeout=5))
         self.assertFalse(prompt.interactive)
+
+    def test_input_ending_while_it_asks_is_no_terminal_not_a_timeout(self) -> None:
+        stdin = FakeTerminal()
+        approver = ConsoleApprover(ConsolePrompt(stdin, io.StringIO()), timeout=60)
+        threading.Timer(0.1, stdin.type, [""]).start()               # the console is closed
+        request = ApprovalRequest(command="git status", folder=".", client="phone", can_remember=True)
+        approval = asyncio.run(approver.ask(request, threading.Event()))
+        self.assertEqual((approval.answer, approval.message), (Answer.DENY, NO_TERMINAL))
 
 
 if __name__ == "__main__":

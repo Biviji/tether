@@ -34,6 +34,8 @@ export interface SyncState {
   unsaved: boolean;
   /** The file's contents have arrived from the PC (false between open and opened). */
   loaded: boolean;
+  /** A line to put the caret on once the text is in, e.g. where a run failed. */
+  goto: number | null;
 }
 
 export interface SyncDeps {
@@ -49,7 +51,7 @@ function randomId(): string {
 }
 
 export function createSyncStore({ send, isReady, delayMs = WRITE_DELAY_MS }: SyncDeps) {
-  const store = createStore<SyncState>({ path: null, text: "", version: 0, unsaved: false, loaded: false });
+  const store = createStore<SyncState>({ path: null, text: "", version: 0, unsaved: false, loaded: false, goto: null });
   let counter = 0;
   let seq = 0;
   let sentSeq = 0;
@@ -109,17 +111,25 @@ export function createSyncStore({ send, isReady, delayMs = WRITE_DELAY_MS }: Syn
       cancelTimer();
       seq = ackedSeq = sentSeq = counter;
       base = saved = null;
-      store.set({ path, text: "", version: store.get().version + 1, unsaved: false, loaded: false });
+      store.set({ path, text: "", version: store.get().version + 1, unsaved: false, loaded: false, goto: null });
     },
 
     endSession() {
       cancelTimer();
       seq = ackedSeq = sentSeq = counter;
       base = saved = null;
-      store.set({ path: null, text: "", version: store.get().version + 1, unsaved: false, loaded: false });
+      store.set({ path: null, text: "", version: store.get().version + 1, unsaved: false, loaded: false, goto: null });
     },
 
     edit,
+
+    /** Put the caret on `line` (1-based) of the open file, once its text is in. */
+    goTo(line: number) {
+      if (store.get().path) store.set({ goto: line });
+    },
+
+    /** The editor has put the caret there. */
+    wentTo: () => store.set({ goto: null }),
 
     /**
      * The phone's own change made for the user, e.g. resolving conflicts: saved like typing,

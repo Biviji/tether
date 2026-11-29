@@ -448,3 +448,34 @@ describe("session and git", () => {
     await vi.waitFor(() => expect(listing).toHaveBeenCalledTimes(2));
   });
 });
+
+describe("session and runs", () => {
+  beforeEach(() => showView("edit"));
+
+  it("routes run messages to the run store", async () => {
+    const { session, socket } = await connected();
+    socket.receive({ type: "run.start", id: "r", command: "python a.py", cwd: ".", started: "2026-11-29T10:00:00Z" });
+    socket.receive({ type: "run.output", id: "r", data: "hi\n", at: 0 });
+    expect(session.run.store.get()).toMatchObject({ current: "r", output: { r: { text: "hi\n", at: 0 } } });
+  });
+
+  it("the editor's Run saves the last keystrokes, then runs the file and shows the Run tab", async () => {
+    const { session, socket } = await connected();
+    session.openFile("a.py");
+    socket.receive({ type: "opened", path: "a.py", content: "" });
+    session.sync.edit("print(2)\n");
+    session.runOpenFile();
+    const [write, start] = socket.sent.slice(-2);
+    expect(write).toMatchObject({ type: "write", path: "a.py", content: "print(2)\n" });
+    expect(start).toMatchObject({ type: "run.start", kind: "file", path: "a.py" });
+    expect(navigation.get().view).toBe("run");
+  });
+
+  it("opens the file a run failed in, at that line", async () => {
+    const { session, socket } = await connected();
+    session.openAt("leetcode/1.py", 7);
+    expect(socket.sent).toContainEqual({ type: "open", path: "leetcode/1.py", create: false });
+    expect(session.sync.store.get()).toMatchObject({ path: "leetcode/1.py", goto: 7 });
+    expect(navigation.get().view).toBe("edit");
+  });
+});

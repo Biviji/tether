@@ -40,6 +40,9 @@ class Approver(Protocol):
     async def ask(self, request: ApprovalRequest, cancel: threading.Event) -> Approval: ...
 
 
+NO_TERMINAL = "Nobody can allow it: the agent on the PC isn't running in a terminal"
+
+
 class ConsoleApprover:
     def __init__(self, prompt: ConsolePrompt, timeout: float = APPROVAL_TIMEOUT):
         self.prompt = prompt
@@ -47,7 +50,7 @@ class ConsoleApprover:
 
     async def ask(self, request: ApprovalRequest, cancel: threading.Event) -> Approval:
         if not self.prompt.interactive:
-            return Approval(Answer.DENY, "Nobody can allow it: the agent on the PC isn't running in a terminal")
+            return Approval(Answer.DENY, NO_TERMINAL)
         always = "  [a] always in this project" if request.can_remember else ""
         question = (
             f"\n  Your phone ({request.client}) wants to run:\n"
@@ -59,6 +62,8 @@ class ConsoleApprover:
         if line is None:
             if cancel.is_set():
                 return Approval(Answer.DENY, "Cancelled")
+            if not self.prompt.interactive:            # its input ended while it asked
+                return Approval(Answer.DENY, NO_TERMINAL)
             return Approval(Answer.DENY, f"Nobody answered on the PC within {self.timeout / 60:g} minutes")
         answer = parse_answer(line, can_remember=request.can_remember)
         if answer is Answer.DENY:

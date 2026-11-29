@@ -1,0 +1,202 @@
+/* Board: Run (info line, terminal panel, Run file / Tests / Stop / Clear). Also RunError's layout. */
+
+.screen {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.info {
+  height: var(--size-bar);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding: 0 var(--space-8);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  color: var(--color-muted);
+}
+
+.where {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel {
+  flex: 1;
+  min-height: 0;
+  margin: 0 var(--space-5);
+  padding: var(--space-7);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-radius: var(--radius-group);
+  background-color: var(--color-drop);
+  font-family: var(--font-code);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-code);
+  color: var(--color-body-soft);
+}
+
+.empty {
+  flex: 1;
+  margin: 0;
+  color: var(--color-muted-2);
+}
+
+/* The "›" line under the output: a command typed here runs on the PC. */
+.prompt {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--line-height-code);
+}
+
+.caret {
+  color: var(--color-accent-2);
+}
+
+.input {
+  all: unset;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  font: inherit;
+  color: var(--color-text);
+  caret-color: var(--color-accent);
+}
+
+.input::placeholder {
+  color: var(--color-faint);
+}
+
+.input:disabled {
+  cursor: default;
+}
+
+.actions {
+  flex: none;
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+
+/* Board .bt: 44px, a little tighter than the shared glass button. */
+.action {
+  flex: 1;
+  min-width: 0;
+  height: var(--size-key);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-key);
+  color: var(--color-text-soft);
+}
+
+.wide {
+  flex: 1.4;
+  color: var(--color-on-accent);
+}
+
+/* History, at the right of the info line. */
+.link {
+  all: unset;
+  flex: none;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-soft);
+  cursor: pointer;
+}
+
+.link svg {
+  color: var(--color-muted-2);
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--color-accent-3);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+/* Board RunError: the red banner over the terminal. */
+.banner {
+  flex: none;
+  margin: var(--space-2) var(--space-5) var(--space-5);
+  padding: var(--space-7);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-6);
+  border-radius: var(--radius-card);
+  background: var(--color-bad-bg);
+  font-family: var(--font-ui);
+}
+
+.bannerIcon {
+  flex: none;
+  color: var(--pill-bad-corner);
+}
+
+.bannerText {
+  flex: 1;
+  min-width: 0;
+}
+
+.bannerTitle {
+  margin: 0;
+  font-size: var(--font-size-button-lg);
+  font-weight: var(--weight-bold);
+  color: var(--color-bad-ink);
+}
+
+.bannerBody {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-ui);
+  line-height: var(--line-height-snug);
+  color: var(--color-body-soft);
+  overflow-wrap: anywhere;
+}
+
+.file {
+  color: var(--color-accent-3);
+}
+
+.dismiss {
+  flex: none;
+  width: var(--size-icon-nav);
+  height: var(--size-icon-nav);
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;
+  color: var(--color-muted);
+}
+
+.recover {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-5);
+}
+
+/* Board RunError .bt.hot: 52px, a little taller than the shared large button. */
+.open {
+  height: var(--size-run-open);
+}
+
+.pair {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.half {
+  flex: 1;
+  min-width: 0;
+  height: var(--size-run-action);
+  border-radius: var(--radius-button);
+  font-size: var(--font-size-label);
+}

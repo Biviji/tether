@@ -1,0 +1,97 @@
+/* Board: RunLive (back + command + state pill, the output, Stop and Restart). Over the header, like Git's History. */
+
+.screen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--z-nav);
+  max-width: var(--size-app-max);
+  height: calc(var(--app-height, 100dvh) - var(--size-nav) - var(--safe-bottom-bar));
+  margin: 0 auto;
+  padding-top: var(--safe-top-bar);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
+}
+
+.header {
+  height: var(--size-header);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-5) 0 var(--space-3);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-sheet-title);
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+}
+
+.pill {
+  flex: none;
+  padding: var(--space-1) var(--space-5);
+  border-radius: var(--radius-pill);
+  background: rgba(var(--rgb-grey), 0.14);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-small);
+  font-weight: var(--weight-medium);
+  color: var(--color-muted);
+}
+
+.pill[data-verdict="running"],
+.pill[data-verdict="waiting"] {
+  background: var(--color-accent-a14);
+  color: var(--color-accent-3);
+}
+
+.pill[data-verdict="passed"] {
+  background: var(--color-ok-a14);
+  color: var(--color-ok);
+}
+
+.pill[data-verdict="failed"],
+.pill[data-verdict="timeout"],
+.pill[data-verdict="denied"],
+.pill[data-verdict="blocked"] {
+  background: var(--color-danger-a14);
+  color: var(--color-danger-2);
+}
+
+.panel {
+  flex: 1;
+  min-height: 0;
+  margin: var(--space-3) var(--space-5) 0;
+  padding: var(--space-6);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-card);
+  background-color: var(--color-page);
+  box-shadow: inset 0 0 0 1px var(--color-border-soft);
+  font-family: var(--font-code);
+  font-size: var(--font-size-small);
+  color: var(--color-body-soft);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-muted-2);
+}
+
+.actions {
+  flex: none;
+  display: flex;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-5) var(--space-7);
+}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { initToken } from "@/core/session/token";
+import { hasMinor } from "@/core/socket/protocol";
 import { createStore, useStore } from "@/core/store/createStore";
 import { fitToVisualViewport, isIosBrowserTab, markHomeScreenApp } from "@/core/viewport";
 import { OfflineBanner } from "@/features/connection/components/OfflineBanner";
@@ -23,6 +24,10 @@ import { DiffScreen } from "@/features/git/screens/DiffScreen";
 import { HistoryScreen } from "@/features/git/screens/HistoryScreen";
 import { GitScreen } from "@/features/git/screens/GitScreen";
 import { InstallSheet } from "@/features/install/components/InstallSheet";
+import { RunHistoryScreen } from "@/features/run/screens/RunHistoryScreen";
+import { RunLiveScreen } from "@/features/run/screens/RunLiveScreen";
+import { RunScreen } from "@/features/run/screens/RunScreen";
+import { canRun } from "@/features/run/describe";
 import { createInstallStore } from "@/features/install/store";
 import { SearchScreen } from "@/features/search/screens/SearchScreen";
 import { createSession, type Session } from "./_session/session";
@@ -75,6 +80,12 @@ function ConnectedApp({ session }: { session: Session }) {
   const closeCommit = useCallback(() => setCommitting(false), []);
   const [gitPanel, setGitPanel] = useState<"branches" | "history" | null>(null);
   const closeGitPanel = useCallback(() => setGitPanel(null), []);
+  const [liveRun, setLiveRun] = useState<string | null>(null);
+  const closeLiveRun = useCallback(() => setLiveRun(null), []);
+  const [runHistory, setRunHistory] = useState(false);
+  const closeRunHistory = useCallback(() => setRunHistory(false), []);
+  // Running code came in protocol 0.5; an older agent ignores run.* messages.
+  const runOutdated = connection.protocol !== null && !hasMinor(connection.protocol, 5);
   const searchInput = useRef<HTMLInputElement>(null);
   const files = useStore(session.explorer.store, (s) => s.files);
   const openSearch = () => {
@@ -152,6 +163,7 @@ function ConnectedApp({ session }: { session: Session }) {
                   onSwitch={(path) => session.openFile(path)}
                   onCloseTab={session.closeTab}
                   onShowInTree={() => setDrawer(true)}
+                  onRun={canRun(current) && !runOutdated ? session.runOpenFile : null}
                 />
               )}
               <DrawerScreen
@@ -184,6 +196,30 @@ function ConnectedApp({ session }: { session: Session }) {
               )}
               <ConfirmPushSheet git={session.git} />
               <PushedCard git={session.git} />
+            </>
+          ),
+          run: (
+            <>
+              <RunScreen
+                run={session.run}
+                online={status === "online"}
+                outdated={runOutdated}
+                project={root}
+                file={current}
+                files={files}
+                onHistory={() => setRunHistory(true)}
+                onOpenAt={session.openAt}
+              />
+              {runHistory && <RunHistoryScreen run={session.run} onOpen={setLiveRun} onClose={closeRunHistory} />}
+              {liveRun && (
+                <RunLiveScreen
+                  run={session.run}
+                  id={liveRun}
+                  online={status === "online"}
+                  onClose={closeLiveRun}
+                  onSwitch={setLiveRun}
+                />
+              )}
             </>
           ),
         }}
