@@ -31,7 +31,7 @@
   background: var(--color-panel);
   box-shadow: var(--shadow-sheet);
   outline: none;
-  animation: slide-up var(--duration-base) var(--ease-out);
+  animation: slide-up var(--duration-push) var(--ease-out-expo);
 }
 
 .grab {
@@ -92,14 +92,36 @@
 
 @keyframes slide-up {
   from {
-    transform: translateY(24px);
+    transform: translateY(var(--motion-sheet-shift));
+  }
+}
+
+/* Closing (components/usePresence.ts): the sheet drops away and the dimming lifts. */
+.root[data-leaving] .scrim {
+  animation: fade-out var(--duration-leave) var(--ease-in) forwards;
+}
+
+.root[data-leaving] .sheet {
+  animation: slide-down var(--duration-leave) var(--ease-in) forwards;
+}
+
+@keyframes fade-out {
+  to {
     opacity: 0;
+  }
+}
+
+@keyframes slide-down {
+  to {
+    transform: translateY(var(--motion-sheet-shift));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .scrim,
-  .sheet {
+  .sheet,
+  .root[data-leaving] .scrim,
+  .root[data-leaving] .sheet {
     animation: none;
   }
 }
