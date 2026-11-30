@@ -217,6 +217,7 @@
   --size-key-min: 40px;
   --size-key-inset: 18px;           /* the indented middle row of Letters */
   --size-editor-toolbar: 44px;
+  --size-tab-close: 28px;          /* the cross on an editor tab */
   --size-suggest: 38px;            /* the completion strip above the keys */
   --size-toolbar-button: 36px;
   --size-input: 54px;

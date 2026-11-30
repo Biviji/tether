@@ -44,6 +44,16 @@ describe("Editor screen", () => {
     expect(props.onShowInTree).toHaveBeenCalledOnce();
   });
 
+  it("closes a tab with its cross", async () => {
+    const { sync, tabs, props } = setup();
+    tabs.open("a.py", "b.py");
+    sync.startSession("b.py");
+    render(<EditorScreen {...props} />);
+    await userEvent.click(screen.getByRole("button", { name: "Close tab a.py" }));
+    expect(props.onCloseTab).toHaveBeenCalledWith("a.py");
+    expect(props.onSwitch).not.toHaveBeenCalled();                // the cross isn't a tap on the tab
+  });
+
   it("shows the open files as tabs, and all of them as cards", async () => {
     const { sync, tabs, props } = setup();
     tabs.open("a.py", null);

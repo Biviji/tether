@@ -208,7 +208,7 @@ export function EditorScreen({
       </div>
 
       <TabStrip paths={open.includes(path) ? open : [...open, path]} current={path} unsaved={unsaved}
-        onSelect={onSwitch} onShowAll={() => setShowAll(true)} />
+        onSelect={onSwitch} onClose={onCloseTab} onShowAll={() => setShowAll(true)} />
 
       <div className={styles.codeWrap}>
         <CodeEditor

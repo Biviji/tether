@@ -21,15 +21,22 @@
   display: none;
 }
 
+/* One open file: its tab and the cross that closes it. */
+.item {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: stretch;
+}
+
 .tab {
   all: unset;
   position: relative;
-  flex: none;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  padding: 0 var(--space-6);
+  padding: 0 var(--space-2) 0 var(--space-6);
   font-family: var(--font-ui);
   font-size: var(--font-size-ui);
   color: var(--color-muted);
@@ -48,7 +55,7 @@
   outline-offset: -2px;
 }
 
-.on {
+.on .tab {
   color: var(--color-text);
   font-weight: var(--weight-medium);
 }
@@ -77,9 +84,40 @@
     animation: none;
   }
 
-  .tab {
+  .tab,
+  .close {
     transition: none;
   }
+}
+
+/* Small and quiet, so it isn't hit by mistake; the touch area is bigger than it looks. */
+.close {
+  all: unset;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--size-tab-close);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-muted);
+  opacity: 0.6;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+.on .close {
+  opacity: 1;
+}
+
+.close:active {
+  transform: scale(var(--scale-press));
+  color: var(--color-text);
+}
+
+.close:focus-visible {
+  outline: 2px solid var(--color-accent-3);
+  outline-offset: -2px;
 }
 
 .icon {
