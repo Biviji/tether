@@ -10,7 +10,7 @@ import { Toast } from "@/components/Toast";
 import { cx } from "@/components/cx";
 import { baseName, dirName } from "@/core/paths";
 import { useStore } from "@/core/store/createStore";
-import { RenameIcon, TargetIcon, TrashIcon } from "@/design/icons";
+import { ChevronLeftIcon, RenameIcon, TargetIcon, TrashIcon } from "@/design/icons";
 import {
   caretPosition, complete, duplicateLine, indent, insert, moveCaret, outdent, run, smartBackspaceOf, smartEnter,
   typeChar, type Command,
@@ -191,6 +191,9 @@ export function EditorScreen({
   return (
     <section className={styles.screen} aria-label={`Editing ${baseName(path)}`}>
       <div className={styles.pathRow}>
+        <button type="button" className={styles.back} aria-label="Back to files" onClick={onBrowse}>
+          <ChevronLeftIcon size={18} />
+        </button>
         <div className={styles.crumbs} title={path}>
           {[project, ...(folder ? folder.split("/") : [])].filter(Boolean).join(" › ")}
           {(project || folder) && " › "}

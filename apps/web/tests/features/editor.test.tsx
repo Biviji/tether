@@ -44,6 +44,14 @@ describe("Editor screen", () => {
     expect(props.onShowInTree).toHaveBeenCalledOnce();
   });
 
+  it("goes back to the files from the path row", async () => {
+    const { sync, props } = setup();
+    sync.startSession("b.py");
+    render(<EditorScreen {...props} />);
+    await userEvent.click(screen.getByRole("button", { name: "Back to files" }));
+    expect(props.onBrowse).toHaveBeenCalledOnce();
+  });
+
   it("closes a tab with its cross", async () => {
     const { sync, tabs, props } = setup();
     tabs.open("a.py", "b.py");
