@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { LINGER_MS } from "@/features/editor/keyboard/SuggestionBar";
 import { EditorScreen } from "@/features/editor/screens/EditorScreen";
 import { createSyncStore } from "@/features/editor/store";
 import { createTabsStore } from "@/features/editor/tabs";
@@ -227,6 +228,30 @@ describe("Editor screen", () => {
 
     for (const name of ["t", "a"]) tapKey(name);
     expect(screen.getByRole("button", { name: "Complete as target" })).toBeInTheDocument();
+  });
+
+  it("keeps the suggestion strip folded until there is something to suggest", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });      // CodeMirror measures on frames
+    try {
+      const { sync, props } = setup();
+      sync.startSession("a.py");
+      act(() => sync.replaceText("target = 5\n"));
+      render(<EditorScreen {...props} />);
+      const bar = () => document.querySelector("[aria-label='Suggestions']");
+      caretTo(text().length);
+      expect(bar()).toHaveAttribute("data-open", "false");
+      expect(bar()).toHaveAttribute("inert");
+      fireEvent.click(screen.getByRole("button", { name: "Letters" }));
+      tapKey("t");
+      expect(bar()).toHaveAttribute("data-open", "true");
+      tapKey("Space, drag to move the cursor");
+      act(() => vi.advanceTimersByTime(LINGER_MS / 2));
+      expect(bar()).toHaveAttribute("data-open", "true");          // still open between words
+      act(() => vi.advanceTimersByTime(LINGER_MS));
+      expect(bar()).toHaveAttribute("data-open", "false");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps the name after the caret when completing in front of it", () => {
