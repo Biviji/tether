@@ -25,6 +25,25 @@ describe("AppShell", () => {
     expect(screen.getByRole("heading", { name: "Git is coming" })).toBeInTheDocument();
   });
 
+  it("slides the new view in from the side of the tab it came from", async () => {
+    render(<AppShell />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(navigation.get().direction).toBe("forward");
+    expect(screen.getByRole("main")).toHaveAttribute("data-direction", "forward");
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(nav.style.getPropertyValue("--nav-index")).toBe("3");        // the highlight glides there
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByRole("main")).toHaveAttribute("data-direction", "back");
+    expect(nav.style.getPropertyValue("--nav-index")).toBe("1");
+  });
+
+  it("keeps the direction when the view tapped is already on", () => {
+    showView("git");
+    showView("files");
+    showView("files");
+    expect(navigation.get()).toEqual({ view: "files", direction: "back" });
+  });
+
   it("shows a view's content once a feature provides it", () => {
     render(<AppShell views={{ files: <p>tether/agent.py</p> }} status={<span>PC connected</span>} />);
     expect(screen.getByText("tether/agent.py")).toBeInTheDocument();

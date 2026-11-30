@@ -12,7 +12,7 @@ import type { GitStatus } from "../api";
 import { markOf, stageState } from "../changes";
 import { StageBox } from "../components/StageBox";
 import { plural, pulledMessage } from "../feedback";
-import { stagedFiles, type GitError, type GitStore } from "../store";
+import type { GitError, GitStore } from "../store";
 import styles from "./GitScreen.module.css";
 
 export interface GitScreenProps {
@@ -39,7 +39,7 @@ function tracking(status: GitStatus): string {
 
 /** Board: Git. The project's changes with a staged checkbox each, the commit message, Push and Pull. */
 export function GitScreen({ git, online, onOpenDiff, onCommit, onBranches, onHistory }: GitScreenProps) {
-  const { status, load, error, busy, message } = useStore(git.store);
+  const { status, load, error, busy, message, staging } = useStore(git.store);
   const messageId = useId();
 
   useEffect(() => {
@@ -62,7 +62,8 @@ export function GitScreen({ git, online, onOpenDiff, onCommit, onBranches, onHis
     return <EmptyState title="Reading the repository" logo="loading" />;
   }
 
-  const staged = stagedFiles(status).length;
+  // As the boxes show it, taps the PC hasn't confirmed yet included.
+  const staged = status.files.filter((c) => staging[c.path] ?? c.staged !== null).length;
   const canAct = online && busy === null;
   // With an upstream, git knows exactly what would go: nothing ahead means nothing to push.
   const nothingToPush = !!status.upstream && status.ahead === 0;
@@ -95,7 +96,7 @@ export function GitScreen({ git, online, onOpenDiff, onCommit, onBranches, onHis
         <ul className={styles.list} aria-labelledby={`${messageId}-changes`}>
           {status.files.map((change) => {
             const mark = markOf(change);
-            const state = stageState(change);
+            const state = stageState(change, staging[change.path]);
             const name = baseName(change.path);
             return (
               <li key={change.path} className={styles.row}>

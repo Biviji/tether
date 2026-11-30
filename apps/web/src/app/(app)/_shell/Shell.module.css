@@ -33,7 +33,30 @@
   flex-direction: column;
 }
 
+/* Each view slides in from the side of the tab it came from (main is a new element per view).
+   On the view's own screen, not on main: a transform on main would pull the fixed screens over
+   it (Diff, Search…) out of place while it plays. */
+.view {
+  overflow-x: hidden;          /* no sideways scrollbar while a view slides in */
+}
+
+.view > :first-child {
+  animation: view-in var(--duration-view) var(--ease-out-expo);
+}
+
+.view[data-direction="back"] {
+  --view-from: calc(-1 * var(--motion-view-shift));
+}
+
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--view-from, var(--motion-view-shift)));
+  }
+}
+
 .nav {
+  position: relative;
   flex: none;
   height: calc(var(--size-nav) + var(--safe-bottom-bar));
   display: flex;
@@ -46,8 +69,28 @@
   z-index: var(--z-nav);
 }
 
+/* The tab highlight, one for the whole bar: it glides to the tab that's on (BottomNav). */
+.navHighlight {
+  position: absolute;
+  top: var(--nav-pad-top);
+  bottom: calc(var(--nav-pad-bottom) + var(--safe-bottom-bar));
+  left: var(--space-5);
+  width: calc((100% - 2 * var(--space-5) - (var(--nav-count) - 1) * var(--space-3)) / var(--nav-count));
+  border-radius: var(--radius-tab);
+  background-color: var(--color-accent-tile);
+  background-image:
+    linear-gradient(135deg, var(--color-accent) 0 var(--corner-cut), transparent var(--corner-cut)),
+    var(--tex-ripple-soft),
+    var(--tint-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent-a28), 0 2px 0 var(--color-drop);
+  transform: translateX(calc(var(--nav-index) * (100% + var(--space-3))));
+  transition: transform var(--duration-glide) var(--ease-spring);
+  pointer-events: none;
+}
+
 .navItem {
   all: unset;
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -61,6 +104,12 @@
   letter-spacing: var(--tracking-nav);
   color: var(--color-muted);
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--duration-base) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+.navItem:active {
+  transform: scale(var(--scale-press));
 }
 
 .navItem:focus-visible {
@@ -68,13 +117,34 @@
   outline-offset: -2px;
 }
 
+.navIcon {
+  display: flex;
+}
+
 .navItemActive {
   font-weight: var(--weight-bold);
   color: var(--color-accent-3);
-  background-color: var(--color-accent-tile);
-  background-image:
-    linear-gradient(135deg, var(--color-accent) 0 var(--corner-cut), transparent var(--corner-cut)),
-    var(--tex-ripple-soft),
-    var(--tint-accent);
-  box-shadow: inset 0 0 0 1px var(--color-accent-a28), 0 2px 0 var(--color-drop);
+}
+
+/* The icon of the tab just switched to settles in with a little bounce. */
+.navItemActive .navIcon {
+  animation: nav-pop var(--duration-glide) var(--ease-spring);
+}
+
+@keyframes nav-pop {
+  from {
+    transform: translateY(3px) scale(0.82);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view > :first-child,
+  .navItemActive .navIcon {
+    animation: none;
+  }
+
+  .navHighlight,
+  .navItem {
+    transition: none;
+  }
 }

@@ -23,6 +23,11 @@ export interface GitState {
   error: GitError | null;
   /** One action at a time: the PC runs git calls one by one anyway. */
   busy: GitAction | null;
+  /**
+   * Checkbox taps the PC hasn't confirmed yet: path → fully staged, as the box shows it now.
+   * The tick flips on the tap; the PC's reply then takes over.
+   */
+  staging: Record<string, boolean>;
   /** The commit message being written; kept while switching views. */
   message: string;
   branches: Branch[] | null;
@@ -70,16 +75,21 @@ export const stagedFiles = (status: GitStatus | null) => status?.files.filter((c
 export function createGitStore(api: GitApi, storage: KeyValue | null = browserStorage()) {
   const store = createStore<GitState>({
     status: null, load: "idle", error: null, busy: null, message: "", branches: null, log: null, pushed: null,
-    confirming: false,
+    confirming: false, staging: {},
   });
   const noConfirm = new Set(readNoConfirm(storage));
   let loads = 0;
+  /** Checkbox taps go to the PC one after another, in the order they were made. */
+  let taps: Promise<unknown> = Promise.resolve();
+  /** Taps waiting their turn, per path: a second tap before it is sent changes what it sends. */
+  const waiting = new Map<string, Promise<GitStatus>>();
 
   /** Run one action: refuses while another runs, and turns failures into GitErrors. */
   async function run<T>(action: GitAction, work: () => Promise<T>): Promise<T> {
     if (store.get().busy) throw { code: "busy", message: "Git is still busy with the last action" } satisfies GitError;
     store.set({ busy: action });
     try {
+      await taps;                         // a commit takes in the ticks made just before it
       return await work();
     } catch (err) {
       throw toGitError(err);
@@ -140,10 +150,42 @@ export function createGitStore(api: GitApi, storage: KeyValue | null = browserSt
 
     setMessage: (message: string) => store.set({ message }),
 
-    /** Tap on a file's checkbox: stage it, or unstage it if it is fully staged. */
+    /**
+     * Tap on a file's checkbox: stage it, or unstage it if it is fully staged. The box flips at
+     * once and the list stays usable; the PC gets the taps in order. On a failure the box goes
+     * back to what the PC has.
+     */
     toggle(path: string): Promise<GitStatus> {
-      const change = store.get().status?.files.find((c) => c.path === path);
-      return stage([path], !(change && isStaged(change)));
+      const state = store.get();
+      const change = state.status?.files.find((c) => c.path === path);
+      const on = state.staging[path] ?? (!!change && isStaged(change));
+      store.set({ staging: { ...state.staging, [path]: !on } });
+      const queued = waiting.get(path);
+      if (queued) return queued;          // not sent yet: it sends the box as it is by then
+
+      const job = taps.then(async () => {
+        waiting.delete(path);
+        const want = store.get().staging[path];
+        const settle = () => {
+          const staging = { ...store.get().staging };
+          // Unless it was tapped again meanwhile: then the box shows that newer tap.
+          if (staging[path] === want && !waiting.has(path)) delete staging[path];
+          return staging;
+        };
+        try {
+          const status = await api.stage([path], want);
+          loads++;                        // a status asked for before this one is older
+          store.set({ status, load: "ready", error: null, staging: settle() });
+          return status;
+        } catch (err) {
+          store.set({ staging: settle() });
+          void refresh();
+          throw toGitError(err);
+        }
+      });
+      waiting.set(path, job);
+      taps = job.catch(() => undefined);
+      return job;
     },
 
     /** Commits what is staged with the message being written, then clears it. */

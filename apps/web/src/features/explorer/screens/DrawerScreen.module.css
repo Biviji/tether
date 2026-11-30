@@ -27,7 +27,7 @@
   border-radius: 0 var(--radius-sheet) var(--radius-sheet) 0;
   background: var(--color-panel);
   outline: none;
-  animation: drawer-in var(--duration-base) var(--ease-out);
+  animation: drawer-in var(--duration-push) var(--ease-out-expo);
 }
 
 .header {
@@ -82,9 +82,32 @@
   }
 }
 
+/* Closing (components/usePresence.ts): the panel slides back out to the left. */
+.root[data-leaving] .scrim {
+  animation: drawer-fade-out var(--duration-leave) var(--ease-in) forwards;
+}
+
+.root[data-leaving] .panel {
+  animation: drawer-out var(--duration-leave) var(--ease-in) forwards;
+}
+
+@keyframes drawer-out {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes drawer-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scrim,
-  .panel {
+  .panel,
+  .root[data-leaving] .scrim,
+  .root[data-leaving] .panel {
     animation: none;
   }
 }

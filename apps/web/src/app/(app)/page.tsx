@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { initToken } from "@/core/session/token";
 import { hasMinor } from "@/core/socket/protocol";
+import { Presence } from "@/components/Presence";
 import { createStore, useStore } from "@/core/store/createStore";
 import { fitToVisualViewport, isIosBrowserTab, markHomeScreenApp } from "@/core/viewport";
 import { OfflineBanner } from "@/features/connection/components/OfflineBanner";
@@ -79,6 +80,8 @@ function ConnectedApp({ session }: { session: Session }) {
   const [committing, setCommitting] = useState(false);
   const closeCommit = useCallback(() => setCommitting(false), []);
   const [gitPanel, setGitPanel] = useState<"branches" | "history" | null>(null);
+  // Branches stays mounted so its sheet can slide away; a new key per opening starts it empty.
+  const [branchesKey, setBranchesKey] = useState(0);
   const closeGitPanel = useCallback(() => setGitPanel(null), []);
   const [liveRun, setLiveRun] = useState<string | null>(null);
   const closeLiveRun = useCallback(() => setLiveRun(null), []);
@@ -128,17 +131,19 @@ function ConnectedApp({ session }: { session: Session }) {
                 onAction={session.fileAction}
                 onSearch={openSearch}
               />
-              {searching && (
-                <SearchScreen
-                  files={files}
-                  inputRef={searchInput}
-                  onOpen={(path) => {
-                    closeSearch();
-                    session.openFile(path);
-                  }}
-                  onCancel={closeSearch}
-                />
-              )}
+              <Presence value={searching}>
+                {() => (
+                  <SearchScreen
+                    files={files}
+                    inputRef={searchInput}
+                    onOpen={(path) => {
+                      closeSearch();
+                      session.openFile(path);
+                    }}
+                    onCancel={closeSearch}
+                  />
+                )}
+              </Presence>
             </>
           ),
           edit: (
@@ -185,14 +190,27 @@ function ConnectedApp({ session }: { session: Session }) {
                 online={status === "online"}
                 onOpenDiff={setDiffPath}
                 onCommit={() => setCommitting(true)}
-                onBranches={() => setGitPanel("branches")}
+                onBranches={() => {
+                  setBranchesKey((key) => key + 1);
+                  setGitPanel("branches");
+                }}
                 onHistory={() => setGitPanel("history")}
               />
-              {diffPath && <DiffScreen git={session.git} path={diffPath} online={status === "online"} onClose={closeDiff} />}
-              {committing && <CommitScreen git={session.git} online={status === "online"} onClose={closeCommit} />}
-              {gitPanel === "history" && <HistoryScreen git={session.git} onClose={closeGitPanel} />}
-              {gitPanel === "branches" && (
-                <BranchesSheet git={session.git} open online={status === "online"} onClose={closeGitPanel} />
+              <Presence value={diffPath}>
+                {(path) => <DiffScreen git={session.git} path={path} online={status === "online"} onClose={closeDiff} />}
+              </Presence>
+              <Presence value={committing}>
+                {() => <CommitScreen git={session.git} online={status === "online"} onClose={closeCommit} />}
+              </Presence>
+              <Presence value={gitPanel === "history"}>{() => <HistoryScreen git={session.git} onClose={closeGitPanel} />}</Presence>
+              {branchesKey > 0 && (
+                <BranchesSheet
+                  key={branchesKey}
+                  git={session.git}
+                  open={gitPanel === "branches"}
+                  online={status === "online"}
+                  onClose={closeGitPanel}
+                />
               )}
               <ConfirmPushSheet git={session.git} />
               <PushedCard git={session.git} />
@@ -210,16 +228,14 @@ function ConnectedApp({ session }: { session: Session }) {
                 onHistory={() => setRunHistory(true)}
                 onOpenAt={session.openAt}
               />
-              {runHistory && <RunHistoryScreen run={session.run} onOpen={setLiveRun} onClose={closeRunHistory} />}
-              {liveRun && (
-                <RunLiveScreen
-                  run={session.run}
-                  id={liveRun}
-                  online={status === "online"}
-                  onClose={closeLiveRun}
-                  onSwitch={setLiveRun}
-                />
-              )}
+              <Presence value={runHistory}>
+                {() => <RunHistoryScreen run={session.run} onOpen={setLiveRun} onClose={closeRunHistory} />}
+              </Presence>
+              <Presence value={liveRun}>
+                {(id) => (
+                  <RunLiveScreen run={session.run} id={id} online={status === "online"} onClose={closeLiveRun} onSwitch={setLiveRun} />
+                )}
+              </Presence>
             </>
           ),
         }}

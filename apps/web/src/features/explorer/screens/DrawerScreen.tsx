@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { Wordmark } from "@/components/Logo";
+import { usePresence } from "@/components/usePresence";
 import { useStore } from "@/core/store/createStore";
 import { FileMenu, type FileAction } from "../components/FileMenu";
 import { FileTree } from "../components/FileTree";
@@ -53,9 +54,10 @@ export function DrawerScreen({ explorer, open, current, onClose, onOpen, onCreat
     return () => document.removeEventListener("keydown", onKey);
   }, [open, menuFor]);
 
-  if (!open) return null;
+  const { mounted, leaving, track } = usePresence(open);
+  if (!mounted) return null;
   return (
-    <div className={styles.root}>
+    <div ref={track} className={styles.root} data-leaving={leaving || undefined} inert={leaving}>
       <div className={styles.scrim} data-testid="drawer-scrim" onClick={() => close.current()} />
       <div ref={panel} className={styles.panel} role="dialog" aria-modal="true" aria-label="Project files" tabIndex={-1}>
         <div className={styles.header}>

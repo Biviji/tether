@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { lastInput } from "@/core/inputMode";
 import styles from "./Dialog.module.css";
+import { usePresence } from "./usePresence";
 
 export interface DialogProps {
   open: boolean;
@@ -69,9 +70,10 @@ export function Dialog({ open, onClose, title, description, children, actions, l
     };
   }, [open]);
 
-  if (!open) return null;
+  const { mounted, leaving, track } = usePresence(open);
+  if (!mounted) return null;
   return (
-    <div className={styles.root}>
+    <div ref={track} className={styles.root} data-leaving={leaving || undefined} inert={leaving}>
       <div className={styles.scrim} data-testid="dialog-scrim" onClick={() => close.current()} />
       <div
         ref={sheet}
