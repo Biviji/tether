@@ -25,6 +25,13 @@ class RunRequest:
 
 
 @dataclass(frozen=True)
+class Step:
+    """One program a plan runs before its main one, e.g. the compiler."""
+    tokens: tuple[str, ...]
+    argv: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Plan:
     """A request turned into exactly what would run."""
     #: Tokens as the user would type them, e.g. ("python", "agent.py"). Rules match on these.
@@ -34,10 +41,19 @@ class Plan:
     cwd: Path
     #: Project-relative folder, "." for the project root.
     cwd_label: str
+    #: Programs that must exit with 0 first, in order: compiling the file before running it.
+    before: tuple[Step, ...] = ()
+    #: Tether's own way to run a project file (Run file), not a typed command: it runs without
+    #: asking, like `python <file>.py` always has. Block rules still count.
+    builtin: bool = False
+
+    @property
+    def steps(self) -> tuple[Step, ...]:
+        return (*self.before, Step(self.tokens, self.argv))
 
     @property
     def command(self) -> str:
-        return join_command(self.tokens)
+        return " && ".join(join_command(step.tokens) for step in self.steps)
 
 
 @dataclass

@@ -14,7 +14,7 @@ from infrastructure.process import runner
 from modules.terminal import service as terminal_service
 from modules.terminal.approval import Answer, Approval, ApprovalRequest
 from modules.terminal.commands import Planner
-from modules.terminal.models import RunRequest
+from modules.terminal.models import Plan, RunRequest, Step
 from modules.terminal.rules import Rules, SavedRules
 from modules.terminal.service import TerminalService
 from tests.helpers import TempProjectCase
@@ -283,6 +283,62 @@ class ApprovalTest(TerminalCase):
         self.run_loop(svc.start(RunRequest(id="e", kind="command", command="python -c 1")))
         self.assertEqual(self.events[-1]["reason"], "denied")
         self.assertIsNone(svc.active)
+
+
+class StepsTest(TerminalCase):
+    """A plan with steps before its program, like a compiler before the program it builds."""
+
+    def service_with(self, *steps: str, builtin: bool = True) -> TerminalService:
+        """Each step is a `python -c` line; the last one is the program."""
+        svc = self.service()
+        python = sys.executable
+
+        def plan(request: RunRequest) -> Plan:
+            made = [Step(("python", "-c", code), (python, "-c", code)) for code in steps]
+            last = made.pop()
+            return Plan(tokens=last.tokens, argv=last.argv, cwd=self.root, cwd_label=".",
+                        before=tuple(made), builtin=builtin)
+        svc.planner.plan = plan                                       # type: ignore[method-assign]
+        return svc
+
+    def go(self, svc: TerminalService) -> None:
+        async def run() -> None:
+            self.assertIsNone(await svc.start(RunRequest(id="s", kind="file", path="x")))
+            await self.until(self.exited)
+        self.run_loop(run())
+
+    def test_each_step_runs_in_turn_as_one_run(self) -> None:
+        svc = self.service_with("print('compiled')", "import sys; print('ran'); sys.exit(4)")
+        self.go(svc)
+        self.assertEqual([e["type"] for e in self.events if e["type"] != "run.output"], ["run.start", "run.exit"])
+        self.assertEqual(self.events[0]["command"],
+                         "python -c \"print('compiled')\" && python -c \"import sys; print('ran'); sys.exit(4)\"")
+        self.assertEqual(self.output().replace("\r\n", "\n"), "compiled\nran\n")
+        done = self.of("run.exit")[0]
+        self.assertEqual((done["reason"], done["code"]), ("exited", 4))
+        self.assertIsNone(svc.active)
+
+    def test_a_failing_step_ends_the_run(self) -> None:
+        svc = self.service_with("import sys; print('error: x'); sys.exit(1)", "print('never')")
+        self.go(svc)
+        self.assertNotIn("never", self.output())
+        self.assertEqual(self.of("run.exit")[0]["code"], 1)
+
+    def test_builtin_plans_dont_ask_but_others_do(self) -> None:
+        self.go(self.service_with("print(1)", "print(2)"))
+        self.assertEqual(self.approver.asked, [])
+        self.events.clear()
+        self.go(self.service_with("print(1)", "print(2)", builtin=False))
+        self.assertEqual(len(self.approver.asked), 1)                 # python -c asks
+
+    def test_a_blocked_step_blocks_even_a_builtin_plan(self) -> None:
+        svc = self.service()
+        svc.planner.plan = lambda request: Plan(                      # type: ignore[method-assign]
+            tokens=("python", "-c", "1"), argv=(sys.executable, "-c", "1"), cwd=self.root, cwd_label=".",
+            before=(Step(("shutdown", "/s"), ("shutdown", "/s")),), builtin=True)
+        refused = self.run_loop(svc.start(RunRequest(id="b", kind="file", path="x")))
+        assert refused is not None
+        self.assertEqual(refused["reason"], "blocked")
 
 
 class LaunchFailureTest(TerminalCase):
