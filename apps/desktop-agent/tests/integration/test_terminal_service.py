@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import shutil
 import sys
 import threading
 import time
@@ -330,6 +331,19 @@ class StepsTest(TerminalCase):
         self.events.clear()
         self.go(self.service_with("print(1)", "print(2)", builtin=False))
         self.assertEqual(len(self.approver.asked), 1)                 # python -c asks
+
+    @unittest.skipUnless(shutil.which("g++"), "needs g++")
+    def test_compiles_and_runs_cpp(self) -> None:
+        build = self.root.parent / f"{self.root.name}-build"
+        self.addCleanup(shutil.rmtree, build, ignore_errors=True)
+        svc = self.service()
+        svc.planner = ThisPython(svc.planner.paths, build_dir=build)
+        self.make_file("hello.cpp", '#include <iostream>\nint main() { std::cout << "hi from c++" << std::endl; return 2; }\n')
+        self.run_loop(svc.start(RunRequest(id="c", kind="file", path="hello.cpp")))
+        self.run_loop(self.until(self.exited, seconds=60))
+        self.assertIn("hi from c++", self.output())
+        self.assertEqual(self.of("run.exit")[0]["code"], 2)
+        self.assertEqual(sorted(p.name for p in self.root.iterdir()), ["hello.cpp"])   # nothing left in the project
 
     def test_a_blocked_step_blocks_even_a_builtin_plan(self) -> None:
         svc = self.service()

@@ -5,6 +5,7 @@ import asyncio
 import io
 import json
 import os
+import shutil
 import sys
 import threading
 import unittest
@@ -14,7 +15,8 @@ from core.errors import NotFoundError, UnsupportedError, ValidationError
 from infrastructure.console.prompt import ConsolePrompt
 from infrastructure.filesystem.path_validator import PathValidator
 from modules.terminal.approval import NO_TERMINAL, Answer, ApprovalRequest, ConsoleApprover, parse_answer
-from modules.terminal.commands import Planner, project_env
+from modules.terminal.commands import EXE, Planner, project_env
+from modules.terminal.exceptions import ProgramMissing
 from modules.terminal.models import RunRequest, join_command
 from modules.terminal.rules import Rules, SavedRules, Verdict, program_name, split_command
 from tests.helpers import TempProjectCase
@@ -126,7 +128,10 @@ class FakePlanner(Planner):
 class PlannerTest(TempProjectCase):
     def setUp(self) -> None:
         super().setUp()
-        self.planner = FakePlanner(PathValidator(self.root, self.settings.ignored_dirs), base_env={"PATH": ""})
+        self.build = self.root.parent / f"{self.root.name}-build"
+        self.addCleanup(shutil.rmtree, self.build, ignore_errors=True)
+        self.planner = FakePlanner(PathValidator(self.root, self.settings.ignored_dirs), base_env={"PATH": ""},
+                                   build_dir=self.build)
 
     def plan(self, **fields: str):
         return self.planner.plan(RunRequest(id="r1", **fields))  # type: ignore[arg-type]
@@ -139,6 +144,68 @@ class PlannerTest(TempProjectCase):
         self.assertEqual((plan.cwd, plan.cwd_label, plan.command), (self.root, ".", "python sol/two_sum.py"))
         self.make_file("web/app.mjs")
         self.assertEqual(self.plan(kind="file", path="web/app.mjs", cwd="web").tokens, ("node", "app.mjs"))
+
+    def test_run_other_languages(self) -> None:
+        cases = {
+            "app.rb": ("ruby", "app.rb"),
+            "main.go": ("go", "run", "main.go"),
+            "Main.java": ("java", "Main.java"),
+            "index.ts": ("node", "index.ts"),
+            "build.ps1": ("pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "build.ps1"),
+            "Program.cs": ("dotnet", "run", "Program.cs"),
+            "deploy.sh": ("bash", "deploy.sh"),
+        }
+        for name, tokens in cases.items():
+            self.make_file(name)
+            plan = self.plan(kind="file", path=name)
+            self.assertEqual(plan.tokens, tokens, name)
+            self.assertTrue(plan.builtin, name)
+            self.assertEqual(plan.before, (), name)
+
+    def test_compiled_files_build_outside_the_project_then_run(self) -> None:
+        self.make_file("basics/hello.cpp")
+        plan = self.plan(kind="file", path="basics/hello.cpp")
+        binary = plan.argv[0]
+        self.assertTrue(binary.endswith(f"hello{EXE}"))
+        self.assertTrue(Path(binary).parent.is_dir())                    # the compiler won't make it
+        self.assertTrue(Path(binary).is_relative_to(self.build))
+        self.assertFalse(Path(binary).is_relative_to(self.root))
+        (step,) = plan.before
+        self.assertEqual(step.argv, ("/bin/g++", "basics/hello.cpp", "-o", binary))
+        self.assertEqual(step.tokens[:3], ("g++", "basics/hello.cpp", "-o"))
+        self.assertTrue(plan.builtin)
+        self.assertTrue(plan.command.startswith("g++ basics/hello.cpp -o "))
+        self.assertIn(" && ", plan.command)
+        self.make_file("basics/hello.c")
+        self.assertEqual(self.plan(kind="file", path="basics/hello.c").before[0].tokens[0], "gcc")
+        self.make_file("tool.rs")
+        self.assertEqual(self.plan(kind="file", path="tool.rs").before[0].tokens[0], "rustc")
+
+    def test_the_first_installed_compiler(self) -> None:
+        class OnlyClang(Planner):
+            def program(self, name: str) -> str:
+                if name.startswith("clang"):
+                    return f"/bin/{name}"
+                raise ProgramMissing(name)
+        planner = OnlyClang(PathValidator(self.root, self.settings.ignored_dirs), base_env={"PATH": ""},
+                            build_dir=self.build)
+        self.make_file("a.cpp")
+        self.assertEqual(planner.plan(RunRequest(id="r", kind="file", path="a.cpp")).before[0].tokens[0], "clang++")
+        self.make_file("a.java")
+        with self.assertRaises(ProgramMissing) as caught:
+            planner.plan(RunRequest(id="r", kind="file", path="a.java"))
+        self.assertIn("java isn't installed", caught.exception.message)
+
+    def test_rust_in_a_cargo_project(self) -> None:
+        self.make_file("Cargo.toml")
+        for rel, tokens in {
+            "src/main.rs": ("cargo", "run"),
+            "src/bin/tool.rs": ("cargo", "run", "--bin", "tool"),
+            "examples/demo.rs": ("cargo", "run", "--example", "demo"),
+        }.items():
+            self.make_file(rel)
+            plan = self.plan(kind="file", path=rel)
+            self.assertEqual((plan.tokens, plan.before, plan.builtin), (tokens, (), True), rel)
 
     def test_files_it_cant_run(self) -> None:
         self.make_file("notes.txt")

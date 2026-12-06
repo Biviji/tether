@@ -23,6 +23,7 @@ AGENT_DIR = Path(__file__).resolve().parent.parent        # apps/desktop-agent
 DEFAULT_WEB_DIR = AGENT_DIR.parent / "web" / "out"         # apps/web static export (npm run build)
 DEFAULT_TOKEN_FILE = Path.home() / ".remote-ide" / "token"
 DEFAULT_RULES_FILE = Path.home() / ".remote-ide" / "rules.json"
+DEFAULT_BUILD_DIR = Path.home() / ".remote-ide" / "build"      # compiled C, C++ and Rust files
 
 DEFAULT_IGNORED_DIRS = frozenset({
     ".git", ".idea", ".vscode", ".venv", "venv", "env", "__pycache__", "node_modules",
@@ -38,6 +39,7 @@ class Settings:
     web_dir: Path | None = None         # None: DEFAULT_WEB_DIR
     token_file: Path = DEFAULT_TOKEN_FILE
     rules_file: Path = DEFAULT_RULES_FILE
+    build_dir: Path = DEFAULT_BUILD_DIR
     run_timeout: float = 1800.0         # a forgotten dev server doesn't run forever
 
     ignored_dirs: frozenset[str] = field(default=DEFAULT_IGNORED_DIRS)
