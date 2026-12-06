@@ -228,6 +228,22 @@ class PlannerTest(TempProjectCase):
         self.make_file("requirements.txt")
         self.assertEqual(self.plan(kind="tests").tokens[:3], ("python", "-m", "pytest"))
 
+    def test_tests_for_other_projects(self) -> None:
+        for marker, tokens in {
+            "Cargo.toml": ("cargo", "test"),
+            "go.mod": ("go", "test", "./..."),
+            "pom.xml": ("mvn", "test"),
+            "build.gradle.kts": ("gradle", "test"),
+            "App.csproj": ("dotnet", "test"),
+        }.items():
+            self.make_file(marker)
+            plan = self.plan(kind="tests")
+            self.assertEqual((plan.tokens, plan.builtin), (tokens, True), marker)
+            (self.root / marker).unlink()
+        self.make_file("go.mod")
+        self.make_file("requirements.txt")                                # Python setup wins, as over npm
+        self.assertEqual(self.plan(kind="tests").tokens[:3], ("python", "-m", "pytest"))
+
     def test_the_folder_stays_in_the_project(self) -> None:
         (self.root / "sub").mkdir()
         self.assertEqual(self.plan(kind="command", command="ls", cwd="sub").cwd_label, "sub")

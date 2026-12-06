@@ -61,6 +61,15 @@ EXE = ".exe" if WINDOWS else ""
 # What makes a folder a Python project for "run tests" (else a package.json test script wins).
 _PYTHON_MARKERS = ("pyproject.toml", "setup.py", "setup.cfg", "pytest.ini", "tox.ini", "conftest.py", "requirements.txt")
 
+# Other projects' tests, by the file at the project root that says what the project is.
+_TEST_COMMANDS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
+    (("Cargo.toml",), ("cargo", "test")),
+    (("go.mod",), ("go", "test", "./...")),
+    (("pom.xml",), ("mvn", "test")),
+    (("build.gradle", "build.gradle.kts"), ("gradle", "test")),
+    (("*.sln", "*.csproj", "*.fsproj"), ("dotnet", "test")),
+)
+
 # cmd.exe reads these in a .cmd/.bat program's arguments (npm on Windows is npm.cmd), which would
 # make an argument a second command. Never pass them.
 _CMD_SPECIAL = set('&|<>^%!"()\r\n')
@@ -83,7 +92,7 @@ class Planner:
         if request.kind == "file":
             return self._file(request.path, cwd)
         if request.kind == "tests":
-            tokens = self._tests(request.path, cwd)
+            return self._builtin(self.resolve(self._tests(request.path, cwd), cwd))
         else:
             if not request.command or not request.command.strip():
                 raise ValidationError("Type a command to run")
@@ -169,6 +178,11 @@ class Planner:
         target = self.paths.resolve(rel) if rel else None
         if target is not None and not target.exists():
             raise NotFoundError(f"No such file or folder: {rel}")
+        python = target is not None and target.suffix.lower() == ".py"
+        if not python and not any((self.root / marker).exists() for marker in _PYTHON_MARKERS):
+            for markers, command in _TEST_COMMANDS:
+                if any(any(self.root.glob(marker)) for marker in markers):
+                    return list(command)
         if self._npm_tests(target):
             return ["npm", "test"]
         tokens = ["python", "-m", "pytest", "-q"]
