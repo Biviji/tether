@@ -330,7 +330,12 @@ describe("describing runs", () => {
   it("which files Run file can run", () => {
     expect(canRun("a.py")).toBe(true);
     expect(canRun("web/x.MJS")).toBe(true);
+    for (const path of ["main.cpp", "lib.c", "Main.java", "main.go", "src/main.rs", "app.ts", "x.c++", "Program.cs"]) {
+      expect(canRun(path), path).toBe(true);
+    }
     expect(canRun("README.md")).toBe(false);
+    expect(canRun("notes.rst")).toBe(false);
+    expect(canRun("main.cpp.orig")).toBe(false);
     expect(canRun(null)).toBe(false);
   });
 

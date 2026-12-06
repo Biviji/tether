@@ -78,5 +78,6 @@ export function footer(run: Run & { message?: string }): { text: string; tone: L
   }
 }
 
-/** Files Run file can run: what the agent has an interpreter for (PROTOCOL.md, "Running code"). */
-export const canRun = (path: string | null): path is string => !!path && /\.(py|js|mjs|cjs)$/i.test(path);
+/** Files Run file can run: what the agent has an interpreter or compiler for (PROTOCOL.md, "Running code"). */
+const RUNNABLE = /\.(py|[cm]?js|[cm]?ts|rb|php|pl|lua|r|jl|exs|sh|ps1|go|java|dart|swift|cs|c|cpp|cc|cxx|c\+\+|rs)$/i;
+export const canRun = (path: string | null): path is string => !!path && RUNNABLE.test(path);
