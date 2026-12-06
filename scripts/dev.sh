@@ -5,6 +5,7 @@
 #   ./scripts/dev.sh ~/code/myproj --port 9000
 #   ./scripts/dev.sh --no-update              # skip the GitHub check (see update.sh)
 #   ./scripts/dev.sh --new-token              # invalidate old phone links
+#   ./scripts/dev.sh ~/practice --practice    # one file at a time, no tests or commands
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -14,6 +15,7 @@ python="$repo/.venv/bin/python"
 project="$repo"
 port=8765
 new_token=0
+practice=0
 no_update=0
 original_args=("$@")
 while [[ $# -gt 0 ]]; do
@@ -21,10 +23,11 @@ while [[ $# -gt 0 ]]; do
         --port)       port="$2"; shift 2 ;;
         --port=*)     port="${1#*=}"; shift ;;
         --new-token)  new_token=1; shift ;;
+        --practice)   practice=1; shift ;;
         --no-update)  no_update=1; shift ;;
         --web-ui)     shift 2 ;;            # ignored: there is only one phone app now
         --web-ui=*)   shift ;;
-        -h|--help)    sed -n '2,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help)    sed -n '2,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         -*)           echo "Unknown option: $1" >&2; exit 2 ;;
         *)            project="$1"; shift ;;
     esac
@@ -55,4 +58,5 @@ fi
 
 agent_args=("$repo/apps/desktop-agent/src/main.py" "$project" --port "$port")
 [[ $new_token -eq 1 ]] && agent_args+=(--new-token)
+[[ $practice -eq 1 ]] && agent_args+=(--practice)
 exec "$python" "${agent_args[@]}"
