@@ -141,6 +141,11 @@ project. Its run's `command` shows both steps, e.g. `g++ main.cpp -o ~/.remote-i
 the program runs only when the compiler exits with 0, and the run's `code` is that of the last step
 that ran. It is still one run: one `run.start` and one `run.exit`.
 
+In **practice mode** (an agent setting, see docs/DEVELOPMENT.md) only `kind: "file"` runs. The file
+is copied alone into an empty folder and run there, so it can't reach the project's other files.
+`tests` and `command` end at once in `run.exit` with `reason: "failed"` and `error: "unsupported"`,
+and runs stop after 10 seconds (`reason: "timeout"`).
+
 `id` is chosen by the phone: 1 to 64 letters, digits, `-` or `_`, new for each run. `cwd` is the
 folder to run in, project-relative (default: the project root); it can't be inside `.git` or outside
 the project. When the project has a `.venv` or `venv`, it is used as if activated. A command line is
