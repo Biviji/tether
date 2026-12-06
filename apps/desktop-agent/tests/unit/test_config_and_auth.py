@@ -36,6 +36,15 @@ class SettingsTest(TempProjectCase):
         pyproject = (AGENT_DIR / "pyproject.toml").read_text(encoding="utf-8")
         self.assertEqual(re.search(r'^version = "([^"]+)"', pyproject, re.M).group(1), AGENT_VERSION)
 
+    def test_practice_mode(self) -> None:
+        settings = Settings.from_env(self.root, {})
+        self.assertEqual((settings.practice, settings.timeout), (False, 1800.0))
+        settings = Settings.from_env(self.root, {"TETHER_PRACTICE": "1"})
+        self.assertEqual((settings.practice, settings.timeout), (True, 10.0))
+        self.assertFalse(Settings.from_env(self.root, {"TETHER_PRACTICE": "0"}).practice)
+        self.assertTrue(Settings.from_env(self.root, {}).with_overrides(practice=True).practice)
+        self.assertEqual(Settings(project_root=self.root, practice=True, run_timeout=5.0).timeout, 5.0)
+
     def test_defaults_without_env(self) -> None:
         settings = Settings.from_env(self.root, {})
         self.assertEqual(settings.port, 8765)

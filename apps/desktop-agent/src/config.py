@@ -9,6 +9,7 @@ command-line flags (see main.py) override the environment:
     TETHER_TOKEN_FILE   where the secret link token is kept
     TETHER_RULES_FILE   commands "always" allowed on the PC, per project
     TETHER_RUN_TIMEOUT  seconds a run may take before it is stopped (default 1800)
+    TETHER_PRACTICE     1: practice mode, single files only (default off; flag --practice)
     TETHER_WEB_DIR      folder of the phone app         (default apps/web/out, its static export)
 """
 from __future__ import annotations
@@ -41,6 +42,8 @@ class Settings:
     rules_file: Path = DEFAULT_RULES_FILE
     build_dir: Path = DEFAULT_BUILD_DIR
     run_timeout: float = 1800.0         # a forgotten dev server doesn't run forever
+    practice: bool = False              # Run file only, each file on its own (commands.Planner)
+    practice_timeout: float = 10.0      # an endless loop in an exercise stops quickly
 
     ignored_dirs: frozenset[str] = field(default=DEFAULT_IGNORED_DIRS)
     max_file_bytes: int = 1_000_000     # don't stream huge or binary-ish files to a phone
@@ -62,9 +65,16 @@ class Settings:
             overrides["rules_file"] = Path(env["TETHER_RULES_FILE"]).expanduser()
         if "TETHER_RUN_TIMEOUT" in env:
             overrides["run_timeout"] = float(env["TETHER_RUN_TIMEOUT"])
+        if "TETHER_PRACTICE" in env:
+            overrides["practice"] = env["TETHER_PRACTICE"].strip().lower() in ("1", "true", "yes", "on")
         if "TETHER_WEB_DIR" in env:
             overrides["web_dir"] = Path(env["TETHER_WEB_DIR"]).expanduser()
         return replace(settings, **overrides)
+
+    @property
+    def timeout(self) -> float:
+        """Seconds a run may take: short in practice mode."""
+        return min(self.run_timeout, self.practice_timeout) if self.practice else self.run_timeout
 
     @property
     def web_root(self) -> Path:

@@ -5,15 +5,21 @@ so the rules and the approval prompt treat them like any other command.
 
 Compiled files (C, C++, Rust without Cargo) are built into the agent's build folder, outside
 the project, so running them never adds files to the project or to git status.
+
+Practice mode runs one file and nothing else: Run file copies the file alone into an empty
+folder and runs it there, so it can't import, include or build the project's other files.
+Tests and typed commands, which build and run the whole project, are refused.
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import os
-import tempfile
+import shutil
 import sys
+import tempfile
 from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 
 from core.errors import NotFoundError, UnsupportedError, ValidationError
@@ -58,6 +64,11 @@ COMPILERS: dict[str, tuple[str, ...]] = {
 
 EXE = ".exe" if WINDOWS else ""
 
+# Where else a program looks for code: not in practice mode, where a file stands alone.
+_SEARCH_PATHS = ("PYTHONPATH", "NODE_PATH", "CLASSPATH", "GOPATH", "RUBYLIB", "PERL5LIB")
+
+PRACTICE_ONLY_FILES = "Practice mode runs one file at a time: open a file and use Run file"
+
 # What makes a folder a Python project for "run tests" (else a package.json test script wins).
 _PYTHON_MARKERS = ("pyproject.toml", "setup.py", "setup.cfg", "pytest.ini", "tox.ini", "conftest.py", "requirements.txt")
 
@@ -79,15 +90,22 @@ _VENV_NAMES = (".venv", "venv")
 
 class Planner:
     def __init__(self, paths: PathValidator, base_env: Mapping[str, str] | None = None,
-                 build_dir: Path | None = None):
-        """`build_dir`: where compiled files go, one folder per project (default: the temp folder)."""
+                 build_dir: Path | None = None, *, practice: bool = False):
+        """`build_dir`: where compiled files go, one folder per project (default: the temp folder).
+        `practice`: run single files on their own, nothing else (see the module docstring)."""
         self.paths = paths
         self.root = paths.root
+        self.practice = practice
         self.env = project_env(self.root, os.environ if base_env is None else base_env)
+        if practice:
+            for key in [k for k in self.env if k.upper() in _SEARCH_PATHS]:
+                del self.env[key]
         self.build_dir = build_dir if build_dir is not None else Path(tempfile.gettempdir()) / "tether-build"
 
     # ------------------------------------------------------------------ requests
     def plan(self, request: RunRequest) -> Plan:
+        if self.practice and request.kind != "file":
+            raise UnsupportedError(PRACTICE_ONLY_FILES)
         cwd = self.folder(request.cwd)
         if request.kind == "file":
             return self._file(request.path, cwd)
@@ -116,7 +134,9 @@ class Planner:
         return True
 
     def label(self, cwd: Path) -> str:
-        return "." if cwd == self.root else self.paths.relative(cwd)
+        if cwd == self.root:
+            return "."
+        return self.paths.relative(cwd) if cwd.is_relative_to(self.root) else _shown(cwd)   # a practice copy
 
     def _file(self, rel: str | None, cwd: Path) -> Plan:
         if not rel:
@@ -124,8 +144,15 @@ class Planner:
         path = self.paths.resolve(rel)
         if not path.is_file():
             raise NotFoundError(f"No such file: {rel}")
+        if self.practice:
+            label = self.label(cwd)
+            path = self._alone(path)
+            return replace(self._plan_file(path, path.parent), cwd_label=label)
+        return self._plan_file(path, cwd)
+
+    def _plan_file(self, path: Path, cwd: Path) -> Plan:
         suffix = path.suffix.lower()
-        if suffix == ".rs" and (self.root / "Cargo.toml").is_file():
+        if suffix == ".rs" and not self.practice and (self.root / "Cargo.toml").is_file():
             return self._builtin(self.resolve(["cargo", "run", *self._cargo_target(path)], cwd))
         if suffix in COMPILERS:
             return self._compiled(path, cwd, COMPILERS[suffix])
@@ -144,12 +171,24 @@ class Planner:
                     before=(compile_step,), builtin=True)
 
     def _binary(self, path: Path) -> Path:
-        """Where `path` compiles to: the build folder mirrors the project, so names never clash."""
-        key = hashlib.sha1(str(self.root).encode("utf-8")).hexdigest()[:8]
-        rel = path.relative_to(self.root)
-        folder = self.build_dir / f"{self.root.name}-{key}" / rel.parent
+        """Where `path` compiles to: the build folder mirrors the project, so names never clash.
+        A practice copy compiles next to itself, in its own folder."""
+        if self.practice:
+            return path.parent / (path.stem + EXE)
+        folder = self._build_root() / path.relative_to(self.root).parent
         folder.mkdir(parents=True, exist_ok=True)
         return folder / (path.stem + EXE)
+
+    def _build_root(self) -> Path:
+        key = hashlib.sha1(str(self.root).encode("utf-8")).hexdigest()[:8]
+        return self.build_dir / f"{self.root.name}-{key}"
+
+    def _alone(self, path: Path) -> Path:
+        """A copy of `path` alone in an empty folder of its own, made fresh for every run."""
+        folder = self._build_root() / "practice" / path.relative_to(self.root).as_posix().replace("/", "__")
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
+        return Path(shutil.copy2(path, folder / path.name))
 
     def _cargo_target(self, path: Path) -> list[str]:
         """`cargo run` for src/main.rs, `--bin x` for src/bin/x.rs, `--example x` for examples/x.rs."""
