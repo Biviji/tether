@@ -9,6 +9,7 @@ import { createConnectionStore } from "@/features/connection/store";
 import { fetchFiles, type FileListing } from "@/features/explorer/api";
 import type { FileAction } from "@/features/explorer/components/FileMenu";
 import { createExplorerStore } from "@/features/explorer/store";
+import { createChecker, type Checker } from "@/features/editor/check";
 import { resolveConflicts } from "@/features/editor/conflicts";
 import { createSyncStore } from "@/features/editor/store";
 import { createGitApi, type GitApi } from "@/features/git/api";
@@ -43,6 +44,7 @@ export interface SessionDeps {
   fetchListing?: () => Promise<FileListing>;
   git?: GitApi;
   run?: RunApi;
+  check?: Checker;
   tabs?: ReturnType<typeof createTabsStore>;
   url?: string;
 }
@@ -53,6 +55,7 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
   const explorer = createExplorerStore(deps.fetchListing ?? (() => fetchFiles(api)));
   const tabs = deps.tabs ?? createTabsStore();
   const git = createGitStore(deps.git ?? createGitApi(api));
+  const check = deps.check ?? createChecker(api);
   // A checkout or pull changes the project's files: list them again. The open file's new text
   // arrives as an "external" on the socket like any change on the PC.
   let gitAt: string | null = null;
@@ -431,6 +434,8 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     tabs,
     git,
     run,
+    /** The PC's syntax check of C and C++ (protocol 0.6). */
+    check,
     conflict,
     resolveConflict,
     /** Compare line by line: back to the editor, where the markers are coloured. */

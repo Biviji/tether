@@ -89,6 +89,8 @@ function ConnectedApp({ session }: { session: Session }) {
   const closeRunHistory = useCallback(() => setRunHistory(false), []);
   // Running code came in protocol 0.5; an older agent ignores run.* messages.
   const runOutdated = connection.protocol !== null && !hasMinor(connection.protocol, 5);
+  // The syntax check came in 0.6: until the agent says it has it, the editor doesn't ask.
+  const canCheckCode = connection.protocol !== null && hasMinor(connection.protocol, 6);
   const searchInput = useRef<HTMLInputElement>(null);
   const files = useStore(session.explorer.store, (s) => s.files);
   const openSearch = () => {
@@ -169,6 +171,7 @@ function ConnectedApp({ session }: { session: Session }) {
                   onCloseTab={session.closeTab}
                   onShowInTree={() => setDrawer(true)}
                   onRun={canRun(current) && !runOutdated ? session.runOpenFile : null}
+                  onCheck={canCheckCode ? session.check : null}
                 />
               )}
               <DrawerScreen

@@ -104,6 +104,27 @@
   color: var(--color-muted);
 }
 
+.status > :last-child {
+  flex: none;
+}
+
+/* "Ln 5, Col 3 · expected ';'": the compiler's message for the caret's line, cut to one line. */
+.where {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-right: var(--space-4);
+}
+
+.problem.error {
+  color: var(--color-danger-2);
+}
+
+.problem.warning {
+  color: var(--color-accent-3);
+}
+
 .pending {
   color: var(--color-accent-3);
 }
