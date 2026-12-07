@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Tether desktop agent - HTTP API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     HTTP endpoints of apps/desktop-agent. Live editing happens over the WebSocket at
     /ws?t=<token>; its messages are defined in events.schema.json and PROTOCOL.md.
@@ -155,6 +155,14 @@ components:
         duration: { type: [number, "null"], description: Seconds; null until it is done. }
         reason: { enum: [exited, stopped, timeout, denied, blocked, failed, null], description: As in run.exit; null until done. }
         code: { type: [integer, "null"], description: Exit code when reason is exited. }
+    Diagnostic:
+      type: object
+      required: [line, column, severity, message]
+      properties:
+        line: { type: integer, minimum: 1 }
+        column: { type: integer, minimum: 1, description: 1 when the compiler names no column. }
+        severity: { enum: [error, warning, info], description: info is a compiler note. }
+        message: { type: string }
     RunWithOutput:
       allOf:
         - $ref: "#/components/schemas/Run"
@@ -347,6 +355,53 @@ paths:
               schema: { $ref: "#/components/schemas/RunWithOutput" }
         "404":
           description: No such run (code not_found)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/check:
+    post:
+      operationId: check
+      summary: Syntax check of C or C++ text with the PC's compiler (-fsyntax-only); nothing is built or written
+      security: [{ linkToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path, text]
+              properties:
+                path: { type: string, description: "Project-relative .c, .cpp, .cc, .cxx or .c++ file; it needn't exist." }
+                text: { type: string, description: What the editor shows; at most 1 MB. }
+      responses:
+        "200":
+          description: What the compiler found in this file, at most 100
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [checker, diagnostics]
+                properties:
+                  checker: { type: string, description: "The compiler that checked it, e.g. g++." }
+                  diagnostics: { type: array, items: { $ref: "#/components/schemas/Diagnostic" } }
+        "400":
+          description: Path outside the project or text too big (code invalid)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No C or C++ compiler installed (code not_found)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: Not a C or C++ file (code unsupported)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "504":
+          description: The check took over 10 seconds (code timeout)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
