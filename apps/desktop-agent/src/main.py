@@ -25,7 +25,7 @@ from fastapi import FastAPI
 
 from api.dependencies import Services
 from api.errors import install_error_handlers
-from api.routers import files, git, health, sync, terminal, web
+from api.routers import check, files, git, health, sync, terminal, web
 from config import AGENT_VERSION, Settings
 from core.logging import setup_logging
 from infrastructure.console.prompt import ConsolePrompt
@@ -34,6 +34,7 @@ from infrastructure.filesystem.path_validator import PathValidator
 from infrastructure.git.git_cli import GitCli
 from infrastructure.transport.lan import LanTransport
 from modules.auth.service import AuthService, load_or_create_token
+from modules.check.service import CheckService
 from modules.connections.service import ConnectionRegistry, build_pairing
 from modules.files.service import FileService
 from modules.git.service import GitService
@@ -67,6 +68,7 @@ def build_services(settings: Settings, token: str) -> Services:
             ConsoleApprover(ConsolePrompt(sys.stdin, sys.stdout)),   # asks in the agent's own terminal
             timeout=settings.timeout,
         ),
+        check=CheckService(planner),
     )
 
 
@@ -81,7 +83,7 @@ def create_app(settings: Settings, token: str) -> FastAPI:
     app = FastAPI(title="Tether desktop agent", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.services = services
     install_error_handlers(app)
-    for router in (health.router, files.router, git.router, terminal.router, sync.router, web.router):
+    for router in (health.router, files.router, git.router, terminal.router, check.router, sync.router, web.router):
         app.include_router(router)
     web.mount_web(app, settings)           # last: the frontend's catch-all must not shadow the API
     return app

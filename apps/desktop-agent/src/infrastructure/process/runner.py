@@ -185,3 +185,45 @@ def start(
     except OSError as exc:
         raise LaunchFailed(exc.strerror or str(exc)) from exc
     return Process(popen, timeout, on_output, on_exit)
+
+
+@dataclass(frozen=True)
+class Captured:
+    #: Exit code; None when it ran out of time and was stopped.
+    code: int | None
+    #: stdout and stderr together, decoded as UTF-8 (bad bytes replaced).
+    output: str
+
+
+def capture(
+    argv: Sequence[str],
+    *,
+    cwd: Path,
+    env: Mapping[str, str],
+    stdin: bytes,
+    timeout: float,
+) -> Captured:
+    """Run `argv` to the end with `stdin` as its input and return what it printed: for short
+    jobs that answer once, like a compiler checking a file. Raises LaunchFailed."""
+    if not argv:
+        raise LaunchFailed("Nothing to run")
+    try:
+        popen = subprocess.Popen(
+            list(argv),
+            cwd=cwd,
+            env=dict(env),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            creationflags=_FLAGS,
+            start_new_session=not WINDOWS,
+        )
+    except OSError as exc:
+        raise LaunchFailed(exc.strerror or str(exc)) from exc
+    try:
+        out, _ = popen.communicate(stdin, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _kill_tree(popen)                       # a compiler starts helpers (cc1plus): end them too
+        out, _ = popen.communicate()
+        return Captured(None, out.decode("utf-8", "replace"))
+    return Captured(popen.returncode, out.decode("utf-8", "replace"))
