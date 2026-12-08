@@ -434,7 +434,7 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     tabs,
     git,
     run,
-    /** The PC's syntax check of C and C++ (protocol 0.6). */
+    /** The PC's syntax check (C and C++ since protocol 0.6, the other languages since 0.7). */
     check,
     conflict,
     resolveConflict,
