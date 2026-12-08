@@ -262,6 +262,8 @@ class Planner:
         found = which(name, self.env)
         if found and WINDOWS and program_name(name) == "python" and not _has_venv(self.env) and _store_stub(found):
             found = None                          # the "install Python from the Store" stub
+        if found and WINDOWS and program_name(name) == "bash" and _wsl_launcher(found):
+            found = _git_bash(self.env) or found  # Windows' bash.exe starts WSL, often with no Linux in it
         if found is None and program_name(name) == "python":
             for other in ("py", "python3", "python") if WINDOWS else ("python3", "python"):
                 found = which(other, self.env)
@@ -279,6 +281,22 @@ def _shown(path: Path) -> str:
         return "~/" + path.relative_to(Path.home()).as_posix()
     except ValueError:
         return path.as_posix()
+
+
+def _wsl_launcher(path: str) -> bool:
+    return Path(path).parent.name.lower() in ("windowsapps", "system32")
+
+
+def _git_bash(env: Mapping[str, str]) -> str | None:
+    """The bash that comes with Git for Windows, found from git (Git/cmd/git.exe, Git/bin/bash.exe)."""
+    git = which("git", env)
+    if git is None:
+        return None
+    for root in Path(git).parents[1:3]:
+        for bash in (root / "bin" / "bash.exe", root / "usr" / "bin" / "bash.exe"):
+            if bash.is_file():
+                return str(bash)
+    return None
 
 
 def _has_venv(env: Mapping[str, str]) -> bool:

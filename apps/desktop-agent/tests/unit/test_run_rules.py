@@ -331,6 +331,19 @@ class PlannerTest(TempProjectCase):
         self.assertNotIn("VIRTUAL_ENV", env)
 
 
+@unittest.skipUnless(sys.platform == "win32", "Windows' bash.exe")
+class GitBashTest(TempProjectCase):
+    def test_git_bash_instead_of_the_wsl_launcher(self) -> None:
+        apps = self.make_file("WindowsApps/bash.exe").parent
+        git = self.make_file("Git/cmd/git.exe").parent
+        bash = self.make_file("Git/bin/bash.exe")
+        env = {"PATH": os.pathsep.join([str(apps), str(git)]), "PATHEXT": ".EXE"}
+        planner = Planner(PathValidator(self.root, self.settings.ignored_dirs), base_env=env)
+        self.assertEqual(Path(planner.program("bash")), bash)
+        without_git = Planner(PathValidator(self.root, self.settings.ignored_dirs), base_env={**env, "PATH": str(apps)})
+        self.assertEqual(Path(without_git.program("bash")).parent, apps)        # WSL may still have a Linux
+
+
 class ApprovalAnswerTest(unittest.TestCase):
     def test_only_a_clear_yes_allows(self) -> None:
         self.assertIs(parse_answer("y", can_remember=True), Answer.ONCE)
