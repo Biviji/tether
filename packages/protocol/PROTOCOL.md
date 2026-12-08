@@ -1,4 +1,4 @@
-# Phone ↔ agent protocol (v0.6)
+# Phone ↔ agent protocol (v0.7)
 
 The contract between `apps/web` (the phone app) and `apps/desktop-agent`. Both sides must follow it, and
 changing it means updating both. It's written down three ways:
@@ -66,6 +66,7 @@ An agent that sends no `hello` speaks v0.1.
 | 0.4 | Git over HTTP (`/api/git/*`, see "Git"). The WebSocket is unchanged. |
 | 0.5 | Running code: `run.*` messages and `/api/run/*` history. |
 | 0.6 | Syntax check of C and C++: `POST /api/check`. The WebSocket is unchanged. |
+| 0.7 | `POST /api/check` also checks Python, JavaScript, TypeScript, Java, Go, Rust, Ruby, PHP, Lua, shell and PowerShell. |
 
 ### Rules
 - Full-content writes, debounced on the phone (150 ms). Simple and safe for source files under 1 MB.
@@ -273,25 +274,44 @@ misses chunks instead of falling ever further behind: `at` then skips ahead of w
 fetches the rest the same way.
 
 ### Syntax check
-The phone asks the PC's compiler about the C or C++ it is editing, while it is typed, to show
-problems on their lines without building or running anything.
+The phone asks the PC about the code it is editing, while it is typed, to show problems on their
+lines. The PC's own compilers and interpreters check it; none of them builds, runs or writes into
+the project.
 
 | Name | Request | Reply |
 |---|---|---|
 | `check` | `POST /api/check` `{ path, text }` | `{ checker, diagnostics: [Diagnostic] }` |
 
-- `path` is the project-relative file (`.c`, `.cpp`, `.cc`, `.cxx`, `.c++`). It picks the language
-  and the folder `#include "…"` looks in; the file doesn't have to be saved, or exist yet.
+- `path` is the project-relative file. Its extension picks the checker (below); for C, C++ and Rust
+  its folder is where `#include "…"` and `mod …;` look. The file doesn't have to be saved, or exist yet.
 - `text` is what the editor shows, checked instead of the file on disk, which may be a keystroke
-  behind. At most 1 MB. Nothing is written.
-- `checker` is the compiler that checked it: `gcc`, `clang` or `cc` for C, `g++`, `clang++` or `c++`
-  for C++, the first one installed. It runs with `-fsyntax-only -Wall`.
-- `Diagnostic`: `line` and `column` (1-based; `column` is 1 when the compiler names none), `severity`
-  (`error`, `warning` or `info` for a compiler note) and `message`. At most 100, only about this
-  file: a problem inside an included header isn't listed.
-- In practice mode the text is checked on its own, as Run file runs it: `#include "helper.h"` is
-  reported as not found.
+  behind. At most 1 MB.
+- `checker` is the program that checked it, the first one installed:
 
-Errors: 422 `unsupported` for any other file type, 404 `not_found` when no compiler is installed,
+  | Files | `checker` | What it finds |
+  |---|---|---|
+  | `.c` | `gcc`, `clang`, `cc` | errors and `-Wall` warnings (`-fsyntax-only`) |
+  | `.cpp` `.cc` `.cxx` `.c++` | `g++`, `clang++`, `c++` | the same |
+  | `.py` `.pyw` | `python` | syntax errors, SyntaxWarnings (`compile()`) |
+  | `.js` `.mjs` `.cjs` | `node` | the first syntax error (`node --check`) |
+  | `.ts` `.tsx` `.mts` `.cts` | `tsc` | syntax and type errors; the project's `node_modules/.bin/tsc` first |
+  | `.java` | `javac` | errors and `-Xlint:all` warnings |
+  | `.go` | `gofmt` | syntax errors (`gofmt -e`) |
+  | `.rs` | `rustc` | errors and warnings (`--emit=metadata`) |
+  | `.rb` | `ruby` | syntax errors and warnings (`ruby -wc`) |
+  | `.php` | `php` | the first syntax error (`php -l`) |
+  | `.lua` | `luac`, `luac54`, `luac5.4` | the first syntax error (`luac -p`) |
+  | `.sh` `.bash` | `bash` | the first syntax error (`bash -n`) |
+  | `.ps1` `.psm1` | `pwsh`, `powershell` | syntax errors (PowerShell's parser) |
+
+  TypeScript is checked on its own: the modules it imports and type packages like `@types/node`
+  aren't read, and not finding them isn't reported. Perl isn't checked: `perl -c` runs code.
+- `Diagnostic`: `line` and `column` (1-based; `column` is 1 when the checker names none), `severity`
+  (`error`, `warning` or `info` for a note) and `message`. At most 100, only about this file: a
+  problem inside an included header or another module isn't listed.
+- In practice mode the text is checked on its own, as Run file runs it: `#include "helper.h"` is
+  reported as not found, and Java doesn't see the classes next to it.
+
+Errors: 422 `unsupported` for any other file type, 404 `not_found` when the checker isn't installed,
 400 `invalid` for a path outside the project or a text over 1 MB, 504 `timeout` when the check takes
 over 10 seconds.
