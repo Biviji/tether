@@ -1,7 +1,6 @@
 """
-Checking C and C++ while it is being typed: the compiler reads the editor's text (not the file
-on disk, which may be a keystroke behind) with -fsyntax-only, so nothing is built or run and
-nothing is written. The phone shows what it finds on the lines it is about.
+Checking code while it is being typed, with the PC's own compilers and interpreters (see
+languages.py for which and how). The phone shows what they find on the lines it is about.
 """
 from __future__ import annotations
 
@@ -9,8 +8,8 @@ from collections.abc import Callable
 
 from core.errors import AppError, ValidationError
 from infrastructure.process import runner
+from modules.check import languages
 from modules.check.models import CheckResult
-from modules.check.parse import parse_diagnostics
 from modules.terminal.commands import Planner
 
 TIMEOUT = 10.0              # seconds; a check that takes longer isn't a quick check
@@ -30,14 +29,13 @@ class CheckService:
         self._capture = capture
 
     def check(self, path: str, text: str) -> CheckResult:
-        data = text.encode("utf-8")
-        if len(data) > MAX_TEXT_BYTES:
+        if len(text.encode("utf-8")) > MAX_TEXT_BYTES:
             raise ValidationError("The file is too big to check")
-        compiler, argv, cwd = self.planner.syntax_check(path)
+        plan = languages.plan(self.planner, path, text)
         try:
-            done = self._capture(argv, cwd=cwd, env=self.planner.env, stdin=data, timeout=TIMEOUT)
+            done = self._capture(plan.argv, cwd=plan.cwd, env=self.planner.env, stdin=plan.stdin, timeout=TIMEOUT)
         except runner.LaunchFailed as exc:
-            raise AppError(f"Couldn't start {compiler}: {exc}") from exc
+            raise AppError(f"Couldn't start {plan.checker}: {exc}") from exc
         if done.code is None:
             raise CheckTimeout()
-        return CheckResult(checker=compiler, diagnostics=parse_diagnostics(done.output))
+        return CheckResult(checker=plan.checker, diagnostics=plan.read(done.output))

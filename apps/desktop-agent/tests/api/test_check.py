@@ -23,8 +23,8 @@ class CheckApiTest(HttpCase):
     def test_needs_the_token(self) -> None:
         self.assertEqual(self.post("/api/check", {"path": "a.cpp", "text": ""})[0], 403)
 
-    def test_other_languages_are_unsupported(self) -> None:
-        status, body = self.post(f"/api/check?t={TOKEN}", {"path": "main.py", "text": "print(1)"})
+    def test_unknown_files_are_unsupported(self) -> None:
+        status, body = self.post(f"/api/check?t={TOKEN}", {"path": "notes.txt", "text": "hello"})
         self.assertEqual((status, body["code"]), (422, "unsupported"))
 
     def test_bad_requests(self) -> None:

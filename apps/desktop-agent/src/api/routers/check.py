@@ -1,5 +1,5 @@
 """
-Syntax check of C and C++ as it is typed. Plain HTTP: one question, one answer.
+Syntax check as it is typed. Plain HTTP: one question, one answer.
 
 Sync on purpose: FastAPI runs it in its thread pool, so a compiler taking a second never
 holds up the event loop, where editing and run output live.
