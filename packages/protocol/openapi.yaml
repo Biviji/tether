@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Tether desktop agent - HTTP API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     HTTP endpoints of apps/desktop-agent. Live editing happens over the WebSocket at
     /ws?t=<token>; its messages are defined in events.schema.json and PROTOCOL.md.
@@ -362,7 +362,7 @@ paths:
   /api/check:
     post:
       operationId: check
-      summary: Syntax check of C or C++ text with the PC's compiler (-fsyntax-only); nothing is built or written
+      summary: Syntax check of the editor's text with the PC's compiler or interpreter; nothing is built, run or written
       security: [{ linkToken: [] }]
       requestBody:
         required: true
@@ -372,18 +372,18 @@ paths:
               type: object
               required: [path, text]
               properties:
-                path: { type: string, description: "Project-relative .c, .cpp, .cc, .cxx or .c++ file; it needn't exist." }
+                path: { type: string, description: "Project-relative file; its extension picks the checker (PROTOCOL.md, Syntax check). It needn't exist." }
                 text: { type: string, description: What the editor shows; at most 1 MB. }
       responses:
         "200":
-          description: What the compiler found in this file, at most 100
+          description: What the checker found in this file, at most 100
           content:
             application/json:
               schema:
                 type: object
                 required: [checker, diagnostics]
                 properties:
-                  checker: { type: string, description: "The compiler that checked it, e.g. g++." }
+                  checker: { type: string, description: "The program that checked it, e.g. g++, python, tsc." }
                   diagnostics: { type: array, items: { $ref: "#/components/schemas/Diagnostic" } }
         "400":
           description: Path outside the project or text too big (code invalid)
@@ -391,12 +391,12 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "404":
-          description: No C or C++ compiler installed (code not_found)
+          description: The checker for this language isn't installed (code not_found)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "422":
-          description: Not a C or C++ file (code unsupported)
+          description: A file type Tether doesn't check (code unsupported)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }

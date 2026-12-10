@@ -64,9 +64,6 @@ COMPILERS: dict[str, tuple[str, ...]] = {
 
 EXE = ".exe" if WINDOWS else ""
 
-# Syntax check (modules/check): the compiler's name for each language, for `-x`.
-CHECK_LANGUAGES = {".c": "c", ".cpp": "c++", ".cc": "c++", ".cxx": "c++", ".c++": "c++"}
-
 # Where else a program looks for code: not in practice mode, where a file stands alone.
 _SEARCH_PATHS = ("PYTHONPATH", "NODE_PATH", "CLASSPATH", "GOPATH", "RUBYLIB", "PERL5LIB")
 
@@ -162,11 +159,11 @@ class Planner:
         if suffix not in INTERPRETERS:
             raise UnsupportedError(f"Tether can't run {path.suffix or 'that'} files yet")
         programs, args = INTERPRETERS[suffix]
-        return self._builtin(self.resolve([self._installed(programs), *args, self._arg(path, cwd)], cwd))
+        return self._builtin(self.resolve([self.installed(programs), *args, self._arg(path, cwd)], cwd))
 
     def _compiled(self, path: Path, cwd: Path, compilers: tuple[str, ...]) -> Plan:
         """Compile `path` into the build folder, then run what it made."""
-        compiler = self._installed(compilers)
+        compiler = self.installed(compilers)
         binary = self._binary(path)
         source = self._arg(path, cwd)
         compile_step = Step((compiler, source, "-o", _shown(binary)), (self.program(compiler), source, "-o", str(binary)))
@@ -188,30 +185,15 @@ class Planner:
 
     def _alone(self, path: Path) -> Path:
         """A copy of `path` alone in an empty folder of its own, made fresh for every run."""
-        return Path(shutil.copy2(path, self._empty("practice", path) / path.name))
+        return Path(shutil.copy2(path, self.empty_folder("practice", path) / path.name))
 
-    def _empty(self, purpose: str, path: Path) -> Path:
+    def empty_folder(self, purpose: str, path: Path) -> Path:
         """An empty folder for `path`, made fresh each time; one per purpose, so a check never
         empties the folder a run is using."""
         folder = self._build_root() / purpose / path.relative_to(self.root).as_posix().replace("/", "__")
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir(parents=True)
         return folder
-
-    # ------------------------------------------------------------------ syntax check
-    def syntax_check(self, rel: str) -> tuple[str, tuple[str, ...], Path]:
-        """How to check a C or C++ file without building it: the compiler's name, its argv (it
-        reads the text on stdin) and the folder to run it in. `#include "x.h"` finds the file's
-        neighbours, except in practice mode, where the file stands alone as it does for Run file."""
-        path = self.paths.resolve(rel)
-        language = CHECK_LANGUAGES.get(path.suffix.lower())
-        if language is None:
-            raise UnsupportedError("Tether checks C and C++ files")
-        folder = self._empty("check", path) if self.practice else path.parent
-        compiler = self._installed(COMPILERS[path.suffix.lower()])
-        argv = (self.program(compiler), "-fsyntax-only", "-Wall", "-fdiagnostics-color=never",
-                "-iquote", ".", "-x", language, "-")
-        return compiler, argv, folder
 
     def _cargo_target(self, path: Path) -> list[str]:
         """`cargo run` for src/main.rs, `--bin x` for src/bin/x.rs, `--example x` for examples/x.rs."""
@@ -222,7 +204,7 @@ class Planner:
             return ["--example", path.stem if len(parts) == 2 else parts[1]]
         return []
 
-    def _installed(self, names: tuple[str, ...]) -> str:
+    def installed(self, names: tuple[str, ...]) -> str:
         """The first of `names` that is installed."""
         for name in names:
             try:
@@ -280,6 +262,8 @@ class Planner:
         found = which(name, self.env)
         if found and WINDOWS and program_name(name) == "python" and not _has_venv(self.env) and _store_stub(found):
             found = None                          # the "install Python from the Store" stub
+        if found and WINDOWS and program_name(name) == "bash" and _wsl_launcher(found):
+            found = _git_bash(self.env) or found  # Windows' bash.exe starts WSL, often with no Linux in it
         if found is None and program_name(name) == "python":
             for other in ("py", "python3", "python") if WINDOWS else ("python3", "python"):
                 found = which(other, self.env)
@@ -297,6 +281,22 @@ def _shown(path: Path) -> str:
         return "~/" + path.relative_to(Path.home()).as_posix()
     except ValueError:
         return path.as_posix()
+
+
+def _wsl_launcher(path: str) -> bool:
+    return Path(path).parent.name.lower() in ("windowsapps", "system32")
+
+
+def _git_bash(env: Mapping[str, str]) -> str | None:
+    """The bash that comes with Git for Windows, found from git (Git/cmd/git.exe, Git/bin/bash.exe)."""
+    git = which("git", env)
+    if git is None:
+        return None
+    for root in Path(git).parents[1:3]:
+        for bash in (root / "bin" / "bash.exe", root / "usr" / "bin" / "bash.exe"):
+            if bash.is_file():
+                return str(bash)
+    return None
 
 
 def _has_venv(env: Mapping[str, str]) -> bool:

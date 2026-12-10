@@ -3,7 +3,7 @@ import { EditorView } from "@codemirror/view";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ApiClient } from "@/core/api/client";
-import { canCheck, createChecker, type Checker, type Found } from "@/features/editor/check";
+import { canCheck, createChecker, onlyCAndCpp, type Checker, type Found } from "@/features/editor/check";
 import { toDiagnostics } from "@/features/editor/codemirror/diagnostics";
 import { EditorScreen } from "@/features/editor/screens/EditorScreen";
 import { createSyncStore } from "@/features/editor/store";
@@ -40,8 +40,21 @@ describe("syntax check: placing what the compiler found", () => {
 
 describe("syntax check: asking the PC", () => {
   it("knows which files it can check", () => {
-    for (const path of ["main.cpp", "a.c", "x.cc", "y.cxx", "z.c++", "SRC/MAIN.CPP"]) expect(canCheck(path), path).toBe(true);
-    for (const path of ["a.py", "util.h", "x.hpp", "notes.c.txt", null]) expect(canCheck(path), String(path)).toBe(false);
+    for (const path of ["main.cpp", "a.c", "x.cc", "y.cxx", "z.c++", "SRC/MAIN.CPP", "a.py", "app.js", "m.mjs",
+      "x.ts", "v.tsx", "Main.java", "main.go", "lib.rs", "a.rb", "i.php", "x.lua", "run.sh", "build.ps1"]) {
+      expect(canCheck(path), path).toBe(true);
+    }
+    for (const path of ["util.h", "x.hpp", "notes.c.txt", "README.md", "a.pl", "Makefile", null]) {
+      expect(canCheck(path), String(path)).toBe(false);
+    }
+  });
+
+  it("asks an agent older than 0.7 only about C and C++", async () => {
+    const check = vi.fn<Checker>().mockResolvedValue({ checker: "g++", diagnostics: [found(1, 1)] });
+    const older = onlyCAndCpp(check);
+    expect(await older("a.py", "x")).toEqual({ checker: "", diagnostics: [] });
+    expect(check).not.toHaveBeenCalled();
+    expect((await older("a.cpp", "x")).diagnostics).toHaveLength(1);
   });
 
   it("sends the editor's text with the file's path", async () => {
@@ -89,9 +102,9 @@ describe("syntax check in the editor", () => {
     expect(screen.getByText(/Ln 2, Col 1/)).not.toHaveTextContent("·");
   });
 
-  it("doesn't ask about other languages", async () => {
+  it("doesn't ask about files it can't check", async () => {
     const check = vi.fn<Checker>();
-    setup("main.py", check);
+    setup("notes.txt", check);
     await new Promise((done) => setTimeout(done, 1200));
     expect(check).not.toHaveBeenCalled();
   });

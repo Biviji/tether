@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { initToken } from "@/core/session/token";
 import { hasMinor } from "@/core/socket/protocol";
@@ -12,6 +12,7 @@ import { StatusPill } from "@/features/connection/components/StatusPill";
 import { ConnectingScreen } from "@/features/connection/screens/ConnectingScreen";
 import { NoComputerScreen } from "@/features/connection/screens/NoComputerScreen";
 import { SplashScreen } from "@/features/connection/screens/SplashScreen";
+import { onlyCAndCpp } from "@/features/editor/check";
 import { findConflicts } from "@/features/editor/conflicts";
 import { ConflictScreen } from "@/features/editor/screens/ConflictScreen";
 import { EditorScreen } from "@/features/editor/screens/EditorScreen";
@@ -89,8 +90,13 @@ function ConnectedApp({ session }: { session: Session }) {
   const closeRunHistory = useCallback(() => setRunHistory(false), []);
   // Running code came in protocol 0.5; an older agent ignores run.* messages.
   const runOutdated = connection.protocol !== null && !hasMinor(connection.protocol, 5);
-  // The syntax check came in 0.6: until the agent says it has it, the editor doesn't ask.
-  const canCheckCode = connection.protocol !== null && hasMinor(connection.protocol, 6);
+  // The syntax check came in 0.6 for C and C++, the other languages in 0.7: until the agent
+  // says it has it, the editor doesn't ask.
+  const protocol = connection.protocol;
+  const check = useMemo(() => {
+    if (protocol === null || !hasMinor(protocol, 6)) return null;
+    return hasMinor(protocol, 7) ? session.check : onlyCAndCpp(session.check);
+  }, [protocol, session.check]);
   const searchInput = useRef<HTMLInputElement>(null);
   const files = useStore(session.explorer.store, (s) => s.files);
   const openSearch = () => {
@@ -171,7 +177,7 @@ function ConnectedApp({ session }: { session: Session }) {
                   onCloseTab={session.closeTab}
                   onShowInTree={() => setDrawer(true)}
                   onRun={canRun(current) && !runOutdated ? session.runOpenFile : null}
-                  onCheck={canCheckCode ? session.check : null}
+                  onCheck={check}
                 />
               )}
               <DrawerScreen

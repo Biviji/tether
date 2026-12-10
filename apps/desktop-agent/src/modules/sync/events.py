@@ -8,7 +8,7 @@ from typing import Any
 
 Event = dict[str, Any]
 
-PROTOCOL_VERSION = "0.6"     # "<major>.<minor>", see the Versions section of PROTOCOL.md
+PROTOCOL_VERSION = "0.7"     # "<major>.<minor>", see the Versions section of PROTOCOL.md
 
 
 def hello(agent: str, root: str) -> Event:
