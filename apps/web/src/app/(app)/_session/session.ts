@@ -321,8 +321,13 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
       submitLabel: "Rename",
       initial: path,
       select: nameStemRange(path),
+      types: NEW_FILE_TYPES,                                // a chip swaps the extension
       validate: (next) => {
         if (next === path) return "That's already the file's name.";
+        const name = baseName(next);
+        if (name.startsWith(".") && (NEW_FILE_TYPES as readonly string[]).includes(name.slice(1))) {
+          return `Add a name before ${name}.`;
+        }
         const caseOnly = next.toLowerCase() === path.toLowerCase();
         if (!caseOnly && explorer.hasFile(next)) return "A file with that name already exists.";
         return "";

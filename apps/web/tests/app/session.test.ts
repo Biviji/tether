@@ -288,6 +288,16 @@ describe("session", () => {
     expect(request.validate?.("LEETCODE/1.py")).toBe("");      // changing only the case is fine
   });
 
+  it("offers file types when renaming, but not a bare type", async () => {
+    const { session } = await connected();
+    vi.mocked(askForPath).mockResolvedValue(null);
+    await session.renameFile("leetcode/1.py");
+    const request = vi.mocked(askForPath).mock.calls[0][0];
+    expect(request.types).toContain("java");
+    expect(request.validate?.("leetcode/.java")).toBe("Add a name before .java.");
+    expect(request.validate?.("leetcode/1.java")).toBe("");
+  });
+
   it("resumes writing under the old name when the rename fails", async () => {
     vi.useFakeTimers();
     const { session, socket } = await connected();
