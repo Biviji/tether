@@ -3,7 +3,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { LINGER_MS } from "@/features/editor/keyboard/SuggestionBar";
 import { EditorScreen } from "@/features/editor/screens/EditorScreen";
 import { createSyncStore } from "@/features/editor/store";
 import { createTabsStore } from "@/features/editor/tabs";
@@ -26,8 +25,9 @@ describe("Editor screen", () => {
   const typeOnHardware = (insert: string) =>
     act(() => editor().dispatch({ changes: { from: editor().state.selection.main.head, insert }, userEvent: "input.type" }));
   const tapKey = (name: string) => {
-    fireEvent.pointerDown(screen.getByRole("button", { name }), { clientX: 0 });
-    fireEvent.pointerUp(screen.getByRole("button", { name }));
+    const key = screen.getByRole("button", { name });  // the same element: 123 swaps the board on touch-down
+    fireEvent.pointerDown(key, { clientX: 0 });
+    fireEvent.pointerUp(key);
   };
 
   it("asks to open a file when none is open", async () => {
@@ -179,6 +179,7 @@ describe("Editor screen", () => {
     act(() => sync.replaceText(""));
     render(<EditorScreen {...props} />);
     expect(code()).toHaveAttribute("inputmode", "none");
+    tapKey("Numbers and punctuation");
     tapKey("(");
     tapKey("Indent");
     expect(text()).toBe("(    )");
@@ -191,14 +192,14 @@ describe("Editor screen", () => {
     act(() => sync.replaceText("x"));
     render(<EditorScreen {...props} />);
     caretTo(1);
-    tapKey("=");
-    expect(text()).toBe("x=");
+    tapKey("q");
+    expect(text()).toBe("xq");
     fireEvent.pointerDown(screen.getByRole("button", { name: "Undo" }));
     expect(text()).toBe("x");                                              // the PC's text stays
     fireEvent.pointerDown(screen.getByRole("button", { name: "Undo" }));
     expect(text()).toBe("x");
     fireEvent.pointerDown(screen.getByRole("button", { name: "Redo" }));
-    expect(text()).toBe("x=");
+    expect(text()).toBe("xq");
   });
 
   it("shows the smart backspace hint when it removes an indent level", () => {
@@ -218,7 +219,6 @@ describe("Editor screen", () => {
     act(() => sync.replaceText("target = 5\n"));
     render(<EditorScreen {...props} />);
     caretTo(text().length);
-    fireEvent.click(screen.getByRole("button", { name: "Letters" }));
     for (const name of ["r", "e", "t"]) tapKey(name);
     expect(screen.getByRole("toolbar", { name: "Suggestions" })).toHaveTextContent("return");
 
@@ -230,28 +230,58 @@ describe("Editor screen", () => {
     expect(screen.getByRole("button", { name: "Complete as target" })).toBeInTheDocument();
   });
 
-  it("keeps the suggestion strip folded until there is something to suggest", () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });      // CodeMirror measures on frames
-    try {
+  it("keeps the suggestion strip in place with or without suggestions, so the keys never move", () => {
+    const { sync, props } = setup();
+    sync.startSession("a.py");
+    act(() => sync.replaceText("target = 5\n"));
+    render(<EditorScreen {...props} />);
+    const bar = () => screen.getByRole("toolbar", { name: "Suggestions" });
+    caretTo(text().length);
+    expect(bar().querySelectorAll("button")).toHaveLength(0);        // empty slots, same height
+    expect(bar()).not.toHaveAttribute("inert");
+    tapKey("t");
+    expect(bar()).toHaveTextContent("target");
+    tapKey("Space, drag to move the cursor");
+    expect(bar()).not.toHaveTextContent("target");
+    expect(bar()).not.toHaveAttribute("inert");
+  });
+
+  describe("autocorrect", () => {
+    const typeWord = (word: string) => [...word].forEach((c) => tapKey(c));
+
+    it("fixes the word on space, underlines it, and offers the typed word back", () => {
+      const { sync, props } = setup();
+      sync.startSession("a.js");
+      act(() => sync.replaceText(""));
+      render(<EditorScreen {...props} />);
+      typeWord("fnction");
+      expect(screen.getByRole("button", { name: "Keep fnction" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Complete as function" })).toHaveAttribute("data-tone", "fix");
+
+      tapKey("Space, drag to move the cursor");
+      expect(text()).toBe("function ");
+      expect(document.querySelector(".cm-corrected")).toHaveTextContent("function");
+
+      fireEvent.pointerDown(screen.getByRole("button", { name: "Change back to fnction" }));
+      expect(text()).toBe("fnction ");
+      expect(document.querySelector(".cm-corrected")).toBeNull();
+      expect(screen.queryByRole("button", { name: /Change back/ })).not.toBeInTheDocument();
+    });
+
+    it("types what was typed when it is kept, and leaves strings alone", () => {
       const { sync, props } = setup();
       sync.startSession("a.py");
-      act(() => sync.replaceText("target = 5\n"));
+      act(() => sync.replaceText(""));
       render(<EditorScreen {...props} />);
-      const bar = () => document.querySelector("[aria-label='Suggestions']");
+      typeWord("retrun");
+      fireEvent.pointerDown(screen.getByRole("button", { name: "Keep retrun" }));
+      expect(text()).toBe("retrun ");
+
+      act(() => sync.replaceText('x = "'));
       caretTo(text().length);
-      expect(bar()).toHaveAttribute("data-open", "false");
-      expect(bar()).toHaveAttribute("inert");
-      fireEvent.click(screen.getByRole("button", { name: "Letters" }));
-      tapKey("t");
-      expect(bar()).toHaveAttribute("data-open", "true");
-      tapKey("Space, drag to move the cursor");
-      act(() => vi.advanceTimersByTime(LINGER_MS / 2));
-      expect(bar()).toHaveAttribute("data-open", "true");          // still open between words
-      act(() => vi.advanceTimersByTime(LINGER_MS));
-      expect(bar()).toHaveAttribute("data-open", "false");
-    } finally {
-      vi.useRealTimers();
-    }
+      typeWord("retrun");
+      expect(screen.queryByRole("button", { name: "Keep retrun" })).not.toBeInTheDocument();
+    });
   });
 
   it("keeps the name after the caret when completing in front of it", () => {
@@ -270,7 +300,7 @@ describe("Editor screen", () => {
     act(() => sync.replaceText("a"));
     render(<EditorScreen {...props} />);
     caretTo(1);
-    tapKey("=");
+    tapKey("q");
     act(() => {
       sync.endSession();
       sync.startSession("b.py");
@@ -291,6 +321,45 @@ describe("Editor screen", () => {
     fireEvent.pointerDown(screen.getByRole("button", { name: "Save" }));
     expect(send).toHaveBeenCalledWith({ type: "write", path: "a.py", content: "x", seq: 1 });
     expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();             // nothing to run it with
+  });
+
+  /** Pull the keyboard's handle by `dy` px (+ is down) over `ms` milliseconds. */
+  const pull = (name: string, dy: number, ms = 300) => {
+    const handle = screen.getByRole("button", { name });
+    fireEvent.pointerDown(handle, { clientY: 500, timeStamp: 0 });
+    fireEvent.pointerMove(handle, { clientY: 500 + dy / 2, timeStamp: ms / 2 });
+    fireEvent.pointerMove(handle, { clientY: 500 + dy, timeStamp: ms });
+    fireEvent.pointerUp(handle, { clientY: 500 + dy, timeStamp: ms });
+  };
+  const keys = () => screen.queryByRole("group", { name: "Letter keys" });
+
+  it("pulls the keys down out of the way, and back up", () => {
+    const { sync, props } = setup();
+    sync.startSession("a.py");
+    render(<EditorScreen {...props} />);
+    expect(keys()).toBeInTheDocument();
+
+    pull("Hide keyboard", 400);
+    expect(keys()).not.toBeInTheDocument();                                // out of the a11y tree, still mounted
+    expect(screen.queryByRole("toolbar", { name: "Suggestions" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Run" })).toBeInTheDocument(); // the action row stays
+
+    pull("Show keyboard", -400);
+    expect(keys()).toBeInTheDocument();
+  });
+
+  it("flicks the keys away, and a tap on the handle or in the code brings them back", async () => {
+    const { sync, props } = setup();
+    sync.startSession("a.py");
+    render(<EditorScreen {...props} />);
+    pull("Hide keyboard", 30, 20);                                          // short but fast
+    expect(keys()).not.toBeInTheDocument();
+    pull("Show keyboard", 0);                                               // a tap
+    expect(keys()).toBeInTheDocument();
+
+    pull("Hide keyboard", 400);
+    await userEvent.click(code());
+    expect(keys()).toBeInTheDocument();
   });
 
   it("runs the open file from the toolbar", () => {

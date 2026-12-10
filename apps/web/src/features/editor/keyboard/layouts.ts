@@ -1,15 +1,20 @@
 /**
- * The on-screen keyboards (boards: Main for code, Letters for letters).
+ * The on-screen keyboard's boards, laid out like the iPhone's own so the fingers already
+ * know where everything is: ABC (letters), 123 (digits and common punctuation) and #+=
+ * (brackets and operators). The coding extras sit where the iPhone has keys a code
+ * editor doesn't need: Tab in place of the emoji key, the arrows in place of the currency
+ * keys, Dup on the #+= board.
  *
- * A key either types `text` or runs `action`. `alt` is typed on a long press and shown in
- * the key's corner: the boards mark long-press keys with a dot. Digits and the operators
- * the boards have no key for (+ - * / % ! ? < > & | ...) live there, so nothing needs the
- * phone's own keyboard. `flex` is the key's width relative to a plain key.
+ * A key either types `text` or runs `action`. A long press types `alt` or runs `hold`, and
+ * the key shows that in its corner (`holdLabel` for an action). `flex` is the key's width
+ * relative to a plain key.
  */
+
+export type Board = "letters" | "numbers" | "symbols";
 
 export type KeyAction =
   | "tab" | "outdent" | "backspace" | "enter" | "space" | "dup"
-  | "left" | "right" | "up" | "down" | "shift" | "letters" | "code";
+  | "left" | "right" | "up" | "down" | "shift" | Board;
 
 export interface KeySpec {
   id: string;
@@ -17,6 +22,8 @@ export interface KeySpec {
   text?: string;
   action?: KeyAction;
   alt?: string;
+  hold?: KeyAction;
+  holdLabel?: string;
   flex?: number;
   /** Text label in the UI font with stripes (board .key.lb). */
   word?: boolean;
@@ -27,50 +34,69 @@ export interface KeySpec {
   aria?: string;
 }
 
-const ch = (text: string, alt?: string): KeySpec => ({ id: text, label: text, text, alt });
+const ch = (text: string, alt?: string, flex?: number): KeySpec => ({ id: text, label: text, text, alt, flex });
+const chars = (text: string, alts = "", flex?: number) =>
+  [...text].map((c, i) => ch(c, alts[i] && alts[i] !== " " ? alts[i] : undefined, flex));
 
-export const CODE_LAYOUT: KeySpec[][] = [
-  [
-    { id: "tab", label: "Tab", action: "tab", word: true, flex: 1.4, aria: "Indent" },
-    { id: "outdent", label: "S-Tab", action: "outdent", word: true, flex: 1.4, aria: "Outdent" },
-    ch("(", "<"), ch(")", ">"), ch("[", "|"), ch("]", "\\"), ch("{", "&"), ch("}", "$"),
-  ],
-  [
-    ch('"', "`"), ch("'", "?"), ch(":", ";"), ch("=", "+"), ch(".", "-"), ch(",", "*"), ch("@", "/"), ch("_", "%"),
-  ],
-  [
-    { id: "left", label: "←", action: "left", repeat: true, aria: "Left" },
-    { id: "down", label: "↓", action: "down", repeat: true, aria: "Down" },
-    { id: "up", label: "↑", action: "up", repeat: true, aria: "Up" },
-    { id: "right", label: "→", action: "right", repeat: true, aria: "Right" },
-    { id: "backspace", label: "Smart ⌫", action: "backspace", hot: true, word: true, repeat: true, flex: 2.4, aria: "Smart backspace" },
-  ],
-  [
-    { id: "letters", label: "Abc", action: "letters", word: true, flex: 1.2, aria: "Letters" },
-    { id: "space", label: "‹ drag to move ›", action: "space", word: true, flex: 2, aria: "Space, drag to move the cursor" },
-    { id: "dup", label: "Dup", action: "dup", word: true, aria: "Duplicate line" },
-    ch("#", "!"),
-    { id: "enter", label: "Enter", action: "enter", word: true, flex: 1.6 },
-  ],
+const backspace: KeySpec = {
+  id: "backspace", label: "⌫", action: "backspace", hot: true, word: true, repeat: true, flex: 1.4,
+  aria: "Smart backspace",
+};
+const board = (to: Board, label: string, aria: string, flex = 1.4): KeySpec =>
+  ({ id: to, label, action: to, word: true, flex, aria });
+const arrow = (action: "left" | "down" | "up" | "right", label: string): KeySpec =>
+  ({ id: action, label, action, repeat: true, aria: action[0].toUpperCase() + action.slice(1) });
+
+/** The bottom row of every board: board switch, Tab (where the emoji key is), space, return. */
+const bottom = (to: Board, label: string, aria: string): KeySpec[] => [
+  board(to, label, aria, 1.25),
+  { id: "tab", label: "Tab", action: "tab", hold: "outdent", holdLabel: "⇤", word: true, flex: 1.25, aria: "Indent" },
+  { id: "space", label: "space", action: "space", word: true, flex: 5, aria: "Space, drag to move the cursor" },
+  { id: "enter", label: "return", action: "enter", word: true, flex: 2.5, aria: "Enter" },
 ];
-
-const DIGITS = "1234567890";
 
 export const LETTERS_LAYOUT: KeySpec[][] = [
-  "qwertyuiop".split("").map((l, i) => ch(l, DIGITS[i])),
-  [..."asdfghjkl"].map((l, i) => ch(l, "@#$%^&*()"[i])),
+  chars("qwertyuiop", "1234567890"),
+  chars("asdfghjkl", "@#$%^&*()"),
   [
-    { id: "shift", label: "⇧", action: "shift", word: true, flex: 1.5, aria: "Shift" },
-    ...[..."zxcvbnm"].map((l, i) => ch(l, "~?!`'\":"[i])),
-    { id: "backspace", label: "⌫", action: "backspace", hot: true, word: true, repeat: true, flex: 1.5, aria: "Smart backspace" },
+    { id: "shift", label: "⇧", action: "shift", word: true, flex: 1.4, aria: "Shift" },
+    ...chars("zxcvbnm", "~?!`'\":"),
+    backspace,
   ],
-  [
-    { id: "code", label: "Code", action: "code", word: true, flex: 1.4, aria: "Code keys" },
-    { id: "tab", label: "Tab", action: "tab", word: true, aria: "Indent" },
-    { id: "space", label: "Space", action: "space", word: true, flex: 4, aria: "Space, drag to move the cursor" },
-    { id: "enter", label: "Enter", action: "enter", word: true, flex: 1.8 },
-  ],
+  bottom("numbers", "123", "Numbers and punctuation"),
 ];
 
-/** Row 2 of Letters is inset on the board, like a real keyboard. */
-export const INSET_ROWS = new Set([1]);
+export const NUMBERS_LAYOUT: KeySpec[][] = [
+  chars("1234567890"),
+  chars("-/:;()$&@\"", "_\\= [] | `"),
+  [board("symbols", "#+=", "More symbols"), ...chars(".,?!'", "", 1.4), backspace],
+  bottom("letters", "ABC", "Letters"),
+];
+
+export const SYMBOLS_LAYOUT: KeySpec[][] = [
+  chars("[]{}#%^*+="),
+  [...chars("_\\|~<>"), arrow("left", "←"), arrow("down", "↓"), arrow("up", "↑"), arrow("right", "→")],
+  [
+    board("numbers", "123", "Numbers and punctuation"),
+    ...chars(".,`", "", 1.4),
+    { id: "dup", label: "Dup", action: "dup", word: true, flex: 2.8, aria: "Duplicate line" },
+    backspace,
+  ],
+  bottom("letters", "ABC", "Letters"),
+];
+
+export const LAYOUTS: Record<Board, KeySpec[][]> = {
+  letters: LETTERS_LAYOUT,
+  numbers: NUMBERS_LAYOUT,
+  symbols: SYMBOLS_LAYOUT,
+};
+
+/** What each board is called (the keyboard's accessible name). */
+export const BOARD_NAMES: Record<Board, string> = {
+  letters: "Letter keys",
+  numbers: "Number keys",
+  symbols: "Symbol keys",
+};
+
+/** Row 2 of the letters is inset by half a key, like a real keyboard. */
+export const INSET_ROWS: Partial<Record<Board, ReadonlySet<number>>> = { letters: new Set([1]) };

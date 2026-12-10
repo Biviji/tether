@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DRAG_STEP_PX, Keyboard, LONG_PRESS_MS, REPEAT_DELAY_MS, REPEAT_EVERY_MS } from "@/features/editor/keyboard/Keyboard";
-import { CODE_LAYOUT, LETTERS_LAYOUT } from "@/features/editor/keyboard/layouts";
+import { LAYOUTS } from "@/features/editor/keyboard/layouts";
 import { haptic } from "@/core/haptics";
 
 vi.mock("@/core/haptics", () => ({ haptic: vi.fn() }));
@@ -9,7 +9,7 @@ vi.mock("@/core/haptics", () => ({ haptic: vi.fn() }));
 describe("layouts", () => {
   it("can type every printable ASCII character without the phone keyboard", () => {
     const typable = new Set<string>(" ");
-    for (const key of [...CODE_LAYOUT, ...LETTERS_LAYOUT].flat()) {
+    for (const key of Object.values(LAYOUTS).flat(2)) {
       if (key.text) {
         typable.add(key.text);
         typable.add(key.text.toUpperCase());     // Shift
@@ -19,6 +19,13 @@ describe("layouts", () => {
     const missing = [];
     for (let c = 33; c < 127; c++) if (!typable.has(String.fromCharCode(c))) missing.push(String.fromCharCode(c));
     expect(missing).toEqual([]);
+  });
+
+  it("has the iPhone's rows: 10, 9, shift + 7, and digits on 123", () => {
+    const texts = (row: { text?: string }[]) => row.flatMap((k) => (k.text ? [k.text] : [])).join("");
+    expect(LAYOUTS.letters.slice(0, 3).map(texts)).toEqual(["qwertyuiop", "asdfghjkl", "zxcvbnm"]);
+    expect(LAYOUTS.numbers.slice(0, 3).map(texts)).toEqual(["1234567890", "-/:;()$&@\"", ".,?!'"]);
+    expect(texts(LAYOUTS.symbols[0])).toBe("[]{}#%^*+=");
   });
 });
 
@@ -38,21 +45,21 @@ describe("Keyboard", () => {
     fireEvent.pointerUp(el);
   };
 
-  it("starts on the code keys and types on tap", () => {
+  it("starts on the letters and types on tap", () => {
     const props = setup();
-    expect(screen.getByRole("group", { name: "Code keys" })).toBeInTheDocument();
-    tap("(");
+    expect(screen.getByRole("group", { name: "Letter keys" })).toBeInTheDocument();
+    tap("q");
     tap("Enter");
-    expect(props.onType).toHaveBeenCalledWith("(");
+    expect(props.onType).toHaveBeenCalledWith("q");
     expect(props.onAction).toHaveBeenCalledWith("enter");
   });
 
   it("ticks once when a key goes down, firmer for a long press, not on every repeat", () => {
     vi.mocked(haptic).mockClear();
     setup();
-    fireEvent.pointerDown(key("="), { clientX: 0 });
+    fireEvent.pointerDown(key("q"), { clientX: 0 });
     act(() => vi.advanceTimersByTime(LONG_PRESS_MS));
-    fireEvent.pointerUp(key("="));
+    fireEvent.pointerUp(key("q"));
     fireEvent.pointerDown(key("Smart backspace"), { clientX: 0 });
     act(() => vi.advanceTimersByTime(REPEAT_DELAY_MS + REPEAT_EVERY_MS * 5));
     fireEvent.pointerUp(key("Smart backspace"));
@@ -61,17 +68,17 @@ describe("Keyboard", () => {
 
   it("keeps the focus where it is", () => {
     setup();
-    const down = fireEvent.pointerDown(key("("));
+    const down = fireEvent.pointerDown(key("w"));
     expect(down).toBe(false);                          // default prevented
   });
 
   it("types the corner character on a long press", () => {
     const props = setup();
-    fireEvent.pointerDown(key("="), { clientX: 0 });
+    fireEvent.pointerDown(key("q"), { clientX: 0 });
     act(() => vi.advanceTimersByTime(LONG_PRESS_MS));
-    fireEvent.pointerUp(key("="));
+    fireEvent.pointerUp(key("q"));
     expect(props.onType).toHaveBeenCalledTimes(1);
-    expect(props.onType).toHaveBeenCalledWith("+");
+    expect(props.onType).toHaveBeenCalledWith("1");
   });
 
   it("repeats backspace while held", () => {
@@ -99,10 +106,8 @@ describe("Keyboard", () => {
     expect(props.onType).toHaveBeenCalledTimes(1);     // the drag typed nothing
   });
 
-  it("switches to letters, shifts once or locks, and back to code", () => {
+  it("shifts once or locks, and switches to 123, #+= and back to ABC", () => {
     const props = setup();
-    tap("Letters");
-    expect(screen.getByRole("group", { name: "Letter keys" })).toBeInTheDocument();
     tap("Shift");
     expect(key("Shift")).toHaveAttribute("aria-pressed", "true");
     tap("A");
@@ -115,54 +120,73 @@ describe("Keyboard", () => {
     tap("Y");
     expect(props.onType.mock.calls.slice(2)).toEqual([["X"], ["Y"]]);
 
-    tap("Code keys");
-    expect(screen.getByRole("group", { name: "Code keys" })).toBeInTheDocument();
+    tap("Numbers and punctuation");
+    expect(screen.getByRole("group", { name: "Number keys" })).toBeInTheDocument();
+    tap("(");
+    tap("More symbols");
+    expect(screen.getByRole("group", { name: "Symbol keys" })).toBeInTheDocument();
+    tap("=");
+    tap("Left");
+    tap("Duplicate line");
+    tap("Letters");
+    expect(screen.getByRole("group", { name: "Letter keys" })).toBeInTheDocument();
+    expect(props.onType.mock.calls.slice(4)).toEqual([["("], ["="]]);
+    expect(props.onAction.mock.calls).toEqual([["left"], ["dup"]]);
+  });
+
+  it("indents on a tap of Tab and outdents on a long press", () => {
+    const props = setup();
+    tap("Indent");
+    fireEvent.pointerDown(key("Indent"), { clientX: 0 });
+    act(() => vi.advanceTimersByTime(LONG_PRESS_MS));
+    fireEvent.pointerUp(key("Indent"));
+    expect(props.onAction.mock.calls).toEqual([["tab"], ["outdent"]]);
   });
 
   describe("on iOS Safari, which often ends a touch with pointercancel", () => {
-    it("switches layout as soon as Abc is touched, without waiting for the finger to lift", () => {
+    it("switches board as soon as 123 is touched, without waiting for the finger to lift", () => {
       setup();
-      fireEvent.pointerDown(key("Letters"), { clientX: 0 });
-      expect(screen.getByRole("group", { name: "Letter keys" })).toBeInTheDocument();
+      fireEvent.pointerDown(key("Numbers and punctuation"), { clientX: 0 });
+      expect(screen.getByRole("group", { name: "Number keys" })).toBeInTheDocument();
     });
 
-    it("ignores the echo click that lands on Code after Abc swapped the layout", () => {
+    it("ignores the echo click that lands on ABC after 123 swapped the board", () => {
       setup();
-      const abc = key("Letters");
-      fireEvent.pointerDown(abc, { clientX: 0 });
-      fireEvent.pointerUp(abc);
-      fireEvent.click(key("Code keys"));               // same spot, new key
-      expect(screen.getByRole("group", { name: "Letter keys" })).toBeInTheDocument();
+      const numbers = key("Numbers and punctuation");
+      fireEvent.pointerDown(numbers, { clientX: 0 });
+      fireEvent.pointerUp(numbers);
+      fireEvent.click(key("Letters"));                 // same spot, new key
+      expect(screen.getByRole("group", { name: "Number keys" })).toBeInTheDocument();
     });
 
     it("still types a long-press key whose touch was cancelled", () => {
       const props = setup();
-      fireEvent.pointerDown(key("="), { clientX: 0 });
-      fireEvent.pointerCancel(key("="));
-      expect(props.onType.mock.calls).toEqual([["="]]);
+      fireEvent.pointerDown(key("q"), { clientX: 0 });
+      fireEvent.pointerCancel(key("q"));
+      expect(props.onType.mock.calls).toEqual([["q"]]);
     });
 
     it("types only the corner character when a long press ends in a cancel", () => {
       const props = setup();
-      fireEvent.pointerDown(key("="), { clientX: 0 });
+      fireEvent.pointerDown(key("q"), { clientX: 0 });
       act(() => vi.advanceTimersByTime(LONG_PRESS_MS));
-      fireEvent.pointerCancel(key("="));
-      expect(props.onType.mock.calls).toEqual([["+"]]);
+      fireEvent.pointerCancel(key("q"));
+      expect(props.onType.mock.calls).toEqual([["1"]]);
     });
 
     it("finishes on the click when neither pointerup nor pointercancel came", () => {
       const props = setup();
-      fireEvent.pointerDown(key("="), { clientX: 0 });
-      fireEvent.click(key("="));
-      expect(props.onType.mock.calls).toEqual([["="]]);
+      fireEvent.pointerDown(key("q"), { clientX: 0 });
+      fireEvent.click(key("q"));
+      expect(props.onType.mock.calls).toEqual([["q"]]);
     });
 
     it("never presses twice for one tap", () => {
       const props = setup();
-      fireEvent.pointerDown(key("("), { clientX: 0 });
-      fireEvent.pointerUp(key("("));
-      fireEvent.click(key("("));
-      expect(props.onType.mock.calls).toEqual([["("]]);
+      fireEvent.pointerDown(key("w"), { clientX: 0 });
+      fireEvent.pointerUp(key("w"));
+      fireEvent.click(key("w"));
+      expect(props.onType.mock.calls).toEqual([["w"]]);
     });
 
     it("stops a held backspace when its touch is cancelled", () => {
@@ -176,16 +200,16 @@ describe("Keyboard", () => {
     it("keeps the native touch from reaching the browser", () => {
       setup();
       const touch = new Event("touchstart", { bubbles: true, cancelable: true });
-      key("(").dispatchEvent(touch);
+      key("w").dispatchEvent(touch);
       expect(touch.defaultPrevented).toBe(true);
     });
   });
 
   it("works from a screen reader or hardware keyboard (click only)", () => {
     const props = setup();
-    fireEvent.click(key("Letters"));
-    fireEvent.click(key("q"));
-    expect(props.onType).toHaveBeenCalledWith("q");
+    fireEvent.click(key("Numbers and punctuation"));
+    fireEvent.click(key("1"));
+    expect(props.onType).toHaveBeenCalledWith("1");
   });
 
   describe("forgiving taps", () => {
@@ -209,7 +233,6 @@ describe("Keyboard", () => {
 
     it("sends a touch in the gap between keys to the nearest key", () => {
       const props = setup();
-      fireEvent.click(key("Letters"));               // no touch position needed
       touch(42, 22)();                                  // between q and w, nearer q
       touch(46 + 45, 22)();                             // between w and e, nearer e
       expect(props.onType.mock.calls).toEqual([["q"], ["e"]]);
@@ -218,7 +241,6 @@ describe("Keyboard", () => {
     it("makes a likely next letter easier to hit", () => {
       const props = { onType: vi.fn(), onAction: vi.fn(), onMoveCaret: vi.fn(), likelyNext: () => new Map([["q", 1]]) };
       render(<Keyboard {...props} />);
-      fireEvent.click(key("Letters"));               // no touch position needed
       touch(46 + 1, 22)();                              // the very edge of w, next to q
       touch(46 + 20, 22)();                             // the middle of w stays w
       expect(props.onType.mock.calls).toEqual([["q"], ["w"]]);
@@ -226,20 +248,19 @@ describe("Keyboard", () => {
 
     it("lets two thumbs overlap: lifting the first doesn't end the second", () => {
       const props = setup();
-      const equals = { x: 3 * 46 + 20, y: 50 + 22 };   // second row of the code keys: " ' : = .
-      const dot = { x: 4 * 46 + 20, y: 50 + 22 };
-      const liftFirst = touch(equals.x, equals.y, 1);
-      const liftSecond = touch(dot.x, dot.y, 2);       // second thumb, first still down
+      const s = { x: 1 * 46 + 20, y: 50 + 22 };        // second letter row: a s d f
+      const d = { x: 2 * 46 + 20, y: 50 + 22 };
+      const liftFirst = touch(s.x, s.y, 1);
+      const liftSecond = touch(d.x, d.y, 2);       // second thumb, first still down
       liftFirst();                                     // first thumb lifts late
       act(() => vi.advanceTimersByTime(LONG_PRESS_MS)); // the second becomes a long press
       liftSecond();
-      expect(props.onType.mock.calls).toEqual([["="], ["-"]]);
+      expect(props.onType.mock.calls).toEqual([["s"], ["$"]]);
     });
   });
 
   it("has digits on a long press of the top letter row", () => {
     const props = setup();
-    tap("Letters");
     fireEvent.pointerDown(key("q"), { clientX: 0 });
     act(() => vi.advanceTimersByTime(LONG_PRESS_MS));
     fireEvent.pointerUp(key("q"));

@@ -1,40 +1,34 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, type PointerEvent } from "react";
 import { haptic } from "@/core/haptics";
 import { GHOST_CLICK_MS } from "./Keyboard";
 import styles from "./SuggestionBar.module.css";
 
 const SLOTS = 3;
-/** How long the strip stays open after the last suggestion, so it doesn't fold between words. */
-export const LINGER_MS = 1500;
+
+export interface Suggestion {
+  /** What the slot shows; `quoted` puts it in quotes, the phone's "keep what I typed". */
+  label: string;
+  quoted?: boolean;
+  /** best: the top completion (accent text); fix: what autocorrect will type (a filled pill). */
+  tone?: "best" | "fix";
+  /** For screen readers, e.g. "Complete as return". */
+  aria: string;
+  pick: () => void;
+}
 const now = () => Date.now();
 
 /**
- * The strip above the keys with up to three completions for the word being typed, best
- * on the left. Folded away while there's nothing to suggest; once open it stays a moment
- * after the last one, so the code doesn't jump between words. A pick acts on touch-down,
- * like the keys, keeping the caret in the code.
+ * The strip above the keys, the phone's QuickType bar: up to three completions for the
+ * word being typed, best on the left. When autocorrect has a fix it shows the phone's
+ * three: "what you typed" (keep it), the fix in a pill (space types it), one more. It always keeps its height, empty or not, so the keys never move under the
+ * fingers while typing. A pick acts on touch-down, like the keys, keeping the caret in the code.
  */
-export function SuggestionBar({ words, onPick }: { words: string[]; onPick: (word: string) => void }) {
+export function SuggestionBar({ items }: { items: Suggestion[] }) {
   const root = useRef<HTMLDivElement>(null);
   /** The picked word is replaced under the finger; its echo click must not pick the next one. */
   const lastPointerAt = useRef(-Infinity);
-  const has = words.length > 0;
-  const [lingering, setLingering] = useState(false);
-  const [hadWords, setHadWords] = useState(has);
-  if (hadWords !== has) {                              // the suggestions just came or went
-    setHadWords(has);
-    setLingering(!has);
-  }
-  const open = has || lingering;
-
-  useEffect(() => {
-    if (!lingering) return;
-    const timer = setTimeout(() => setLingering(false), LINGER_MS);
-    return () => clearTimeout(timer);
-  }, [lingering]);
-
   useEffect(() => {
     const el = root.current;
     if (!el) return;
@@ -43,34 +37,34 @@ export function SuggestionBar({ words, onPick }: { words: string[]; onPick: (wor
     return () => el.removeEventListener("touchstart", stopNative);
   }, []);
 
-  const slots = Array.from({ length: SLOTS }, (_, i) => words[i]);
-  const down = (word: string) => (e: PointerEvent<HTMLButtonElement>) => {
+  const slots = Array.from({ length: SLOTS }, (_, i) => items[i]);
+  const down = (item: Suggestion) => (e: PointerEvent<HTMLButtonElement>) => {
     e.preventDefault();
     lastPointerAt.current = now();
     haptic();
-    onPick(word);
+    item.pick();
   };
-  const click = (word: string) => () => {
+  const click = (item: Suggestion) => () => {
     if (now() - lastPointerAt.current < GHOST_CLICK_MS) return;
-    onPick(word);                                        // screen reader or hardware keyboard
+    item.pick();                                         // screen reader or hardware keyboard
   };
 
   return (
-    <div ref={root} className={styles.bar} role="toolbar" aria-label="Suggestions"
-      data-open={open} aria-hidden={!open} inert={!open}>
-      {slots.map((word, i) =>
-        word ? (
+    <div ref={root} className={styles.bar} role="toolbar" aria-label="Suggestions">
+      {slots.map((item, i) =>
+        item ? (
           <button
             key={i}
             type="button"
             tabIndex={-1}
             className={styles.word}
-            aria-label={`Complete as ${word}`}
-            onPointerDown={down(word)}
-            onClick={click(word)}
+            data-tone={item.tone}
+            aria-label={item.aria}
+            onPointerDown={down(item)}
+            onClick={click(item)}
             onMouseDown={(e) => e.preventDefault()}
           >
-            {word}
+            <span className={styles.label}>{item.quoted ? `“${item.label}”` : item.label}</span>
           </button>
         ) : (
           <span key={i} className={styles.empty} aria-hidden="true" />
