@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Tether desktop agent - HTTP API
-  version: 0.7.0
+  version: 0.8.0
   description: |
     HTTP endpoints of apps/desktop-agent. Live editing happens over the WebSocket at
     /ws?t=<token>; its messages are defined in events.schema.json and PROTOCOL.md.
@@ -30,6 +30,11 @@ components:
         files:
           type: array
           description: Project-relative paths, "/" separated, sorted. Excluded and hidden folders are skipped.
+          items:
+            type: string
+        folders:
+          type: array
+          description: Every listed folder, empty ones included, in the same form (since 0.8; older agents leave it out).
           items:
             type: string
     Health:
