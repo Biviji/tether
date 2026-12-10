@@ -12,19 +12,6 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   overflow: hidden;
-  transition: height var(--duration-fast) var(--ease-out), opacity var(--duration-fast) var(--ease-out);
-}
-
-/* Nothing to suggest: folded away, the code gets the room. */
-.bar[data-open="false"] {
-  height: 0;
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bar {
-    transition: none;
-  }
 }
 
 .word,
@@ -54,9 +41,29 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* The best match comes first, in the accent colour. */
-.word:first-child {
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The best completion, in the accent colour. */
+.word[data-tone="best"] {
   color: var(--color-accent-3);
+}
+
+/* What autocorrect will type at the next space: a filled pill, like the phone's. */
+.word[data-tone="fix"] {
+  margin: var(--space-2) 0;
+  background-color: var(--color-key);
+  font-weight: var(--weight-medium);
+}
+
+/* No divider next to the pill. */
+.word[data-tone="fix"]::before,
+.word[data-tone="fix"] + .word::before,
+.word[data-tone="fix"] + .empty::before {
+  display: none;
 }
 
 .word:active {

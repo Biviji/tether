@@ -1,0 +1,86 @@
+/* The action row, the suggestion strip and the keys under a pull handle (not on the boards). */
+
+.drawer {
+  flex: none;
+  overflow: hidden;
+  transition: height var(--duration-base) var(--ease-out-expo);
+}
+
+/* Following the finger: no easing in the way. */
+.drawer[data-dragging="true"] {
+  transition: none;
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+}
+
+.top,
+.keys {
+  display: flex;
+  flex-direction: column;
+}
+
+/*
+ * "Ln 5, Col 3   ━━   ✓ on PC": the status row is the handle, so it is easy to catch with
+ * a thumb. Three columns, so the grip stays in the middle whatever the sides say.
+ */
+.status {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-7);
+  border-top: 1px solid var(--color-border-soft);
+  background: var(--color-bg);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-small);
+  color: var(--color-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.start {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.end {
+  min-width: 0;
+  justify-self: end;
+  white-space: nowrap;
+}
+
+.handle {
+  all: unset;
+  display: flex;
+  padding: var(--space-2) 0;
+  cursor: inherit;
+}
+
+.grip {
+  width: 36px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--color-muted-2);
+  opacity: 0.7;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.status:active .grip {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    transition: none;
+  }
+}

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { cx } from "@/components/cx";
 import { haptic } from "@/core/haptics";
-import { CODE_LAYOUT, INSET_ROWS, LETTERS_LAYOUT, type KeyAction, type KeySpec } from "./layouts";
+import { BOARD_NAMES, INSET_ROWS, LAYOUTS, type Board, type KeyAction, type KeySpec } from "./layouts";
 import { MAX_BOOST, pickKey } from "./targeting";
 import styles from "./Keyboard.module.css";
 
@@ -15,7 +15,7 @@ export const DRAG_STEP_PX = 12;                // finger travel per caret step o
 export const GHOST_CLICK_MS = 700;
 
 type Shift = "off" | "once" | "lock";
-type EditAction = Exclude<KeyAction, "shift" | "letters" | "code" | "space">;
+export type EditAction = Exclude<KeyAction, "shift" | Board | "space">;
 
 export interface KeyboardProps {
   onType: (text: string) => void;
@@ -39,14 +39,14 @@ interface Gesture {
 const now = () => Date.now();
 
 /** Only keys with a long press or a drag have to wait for the finger to lift. */
-const waits = (spec: KeySpec) => Boolean(spec.alt || spec.action === "space");
+const waits = (spec: KeySpec) => Boolean(spec.alt || spec.hold || spec.action === "space");
 
 function clearTimers(g: Gesture | null) {
   g?.timers.forEach((t) => clearTimeout(t as ReturnType<typeof setTimeout>));
 }
 
 /**
- * The on-screen keyboard (boards Main and Letters). Every key acts on pointer down with
+ * The on-screen keyboard, laid out like the iPhone's (./layouts). Every key acts on pointer down with
  * preventDefault, so the code area keeps its focus and caret; the phone's own keyboard
  * stays hidden because the code area has inputMode="none".
  *
@@ -54,7 +54,7 @@ function clearTimers(g: Gesture | null) {
  * key (gaps included), and likely next letters are a little easier to hit (./targeting).
  */
 export function Keyboard({ onType, onAction, onMoveCaret, likelyNext }: KeyboardProps) {
-  const [layout, setLayout] = useState<"code" | "letters">("code");
+  const [layout, setLayout] = useState<Board>("letters");
   const [shift, setShift] = useState<Shift>("off");
   const [downId, setDownId] = useState<string | null>(null);
   const lastShiftTap = useRef(0);
@@ -65,7 +65,7 @@ export function Keyboard({ onType, onAction, onMoveCaret, likelyNext }: Keyboard
   const gesture = useRef<Gesture | null>(null);
   const keyEls = useRef(new Map<string, HTMLButtonElement>());
   const root = useRef<HTMLDivElement>(null);
-  const rows = layout === "code" ? CODE_LAYOUT : LETTERS_LAYOUT;
+  const rows = LAYOUTS[layout];
   const specs = new Map(rows.flat().map((k) => [k.id, k]));
 
   // iOS Safari only leaves a touch alone (no zoom, scroll, focus change or pointercancel)
@@ -92,9 +92,10 @@ export function Keyboard({ onType, onAction, onMoveCaret, likelyNext }: Keyboard
     switch (key.action) {
       case "letters":
         return setLayout("letters");
-      case "code":
+      case "numbers":
+      case "symbols":
         setShift("off");
-        return setLayout("code");
+        return setLayout(key.action);
       case "shift": {
         const at = now();
         const double = at - lastShiftTap.current < 350;
@@ -158,11 +159,12 @@ export function Keyboard({ onType, onAction, onMoveCaret, likelyNext }: Keyboard
       g.timers.push(setTimeout(() => g.timers.push(setInterval(() => press(spec), REPEAT_EVERY_MS)), REPEAT_DELAY_MS));
     } else if (!waits(spec)) {
       press(spec);                                       // act at once: don't depend on pointerup
-    } else if (spec.alt) {
+    } else if (spec.alt || spec.hold) {
       g.timers.push(setTimeout(() => {
         g.longPressed = true;
         haptic("firm");                                   // feel that the corner character was chosen
-        onType(spec.alt!);
+        if (spec.hold) onAction(spec.hold as EditAction);
+        else onType(spec.alt!);
       }, LONG_PRESS_MS));
     }
   };
@@ -191,7 +193,7 @@ export function Keyboard({ onType, onAction, onMoveCaret, likelyNext }: Keyboard
       ref={root}
       className={styles.keyboard}
       role="group"
-      aria-label={layout === "code" ? "Code keys" : "Letter keys"}
+      aria-label={BOARD_NAMES[layout]}
       data-layout={layout}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -201,7 +203,7 @@ export function Keyboard({ onType, onAction, onMoveCaret, likelyNext }: Keyboard
       onContextMenu={(e) => e.preventDefault()}
     >
       {rows.map((row, r) => (
-        <div key={r} className={cx(styles.row, layout === "letters" && INSET_ROWS.has(r) && styles.inset)}>
+        <div key={r} className={cx(styles.row, INSET_ROWS[layout]?.has(r) && styles.inset)}>
           {row.map((key) => (
             <Key
               key={key.id}
@@ -230,6 +232,7 @@ function Key({ spec, shifted, shiftState, down, onClick, register }: {
   onClick: (spec: KeySpec) => void;
   register: (el: HTMLButtonElement | null) => void;
 }) {
+  const corner = spec.alt ?? spec.holdLabel;
   const label = spec.text && shifted && /^[a-z]$/.test(spec.text) ? spec.text.toUpperCase() : spec.label;
   return (
     <button
@@ -253,7 +256,7 @@ function Key({ spec, shifted, shiftState, down, onClick, register }: {
       onClick={() => onClick(spec)}
     >
       {label}
-      {spec.alt && <span className={styles.alt} aria-hidden="true">{spec.alt}</span>}
+      {corner && <span className={styles.alt} aria-hidden="true">{corner}</span>}
     </button>
   );
 }

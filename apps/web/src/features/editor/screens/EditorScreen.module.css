@@ -93,30 +93,7 @@
   overflow: hidden;
 }
 
-.status {
-  flex: none;
-  display: flex;
-  justify-content: space-between;
-  padding: var(--space-2) var(--space-7);
-  border-top: 1px solid var(--color-border-soft);
-  font-family: var(--font-ui);
-  font-size: var(--font-size-small);
-  color: var(--color-muted);
-}
-
-.status > :last-child {
-  flex: none;
-}
-
-/* "Ln 5, Col 3 · expected ';'": the compiler's message for the caret's line, cut to one line. */
-.where {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  margin-right: var(--space-4);
-}
-
+/* The status row ("Ln 5, Col 3 · expected ';'   ━━   ✓ on PC") is the keys' handle, in ../keyboard. */
 .problem.error {
   color: var(--color-danger-2);
 }

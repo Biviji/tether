@@ -46,7 +46,7 @@ export function PathDialog({ open, title, submitLabel, initial, select, validate
     if (!open) return;
     const el = input.current;
     if (!el) return;
-    el.focus();
+    el.focus({ preventScroll: true });             // iOS would scroll the page to the sliding sheet
     const [start, end] = select ?? [el.value.length, el.value.length];
     el.setSelectionRange(start, end);
   }, [open, select]);
