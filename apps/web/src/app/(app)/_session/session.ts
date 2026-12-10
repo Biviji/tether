@@ -33,8 +33,6 @@ import { showView } from "../_shell/navigation";
  *                           └──────▶ connection store     (status pill, screens)
  */
 
-export const DEFAULT_NEW_FILE_DIR = "leetcode/";
-
 /** Offered as chips in the New file sheet: the editor's languages first, then common text files. */
 export const NEW_FILE_TYPES = ["py", "js", "ts", "java", "go", "json", "md", "txt", "html", "css"] as const;
 
@@ -269,7 +267,7 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     const path = await askForPath({
       title: "New file",
       submitLabel: "Create",
-      initial: folder ? `${folder}/` : DEFAULT_NEW_FILE_DIR,
+      initial: folder ? `${folder}/` : "",
       types: NEW_FILE_TYPES,
       validate: (next) => {
         // Picking a type before typing a name leaves just ".py".

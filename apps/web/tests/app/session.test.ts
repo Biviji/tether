@@ -187,6 +187,13 @@ describe("session", () => {
     expect(socket.sent).toContainEqual({ type: "open", path: "leetcode/2.py", create: true });
   });
 
+  it("starts a new file at the project root before any file is open", async () => {
+    const { session } = await connected();
+    vi.mocked(askForPath).mockResolvedValue(null);
+    await session.createFile();
+    expect(vi.mocked(askForPath).mock.calls[0][0].initial).toBe("");
+  });
+
   it("refuses to create a name that exists", async () => {
     const { session } = await connected();
     vi.mocked(askForPath).mockResolvedValue(null);
