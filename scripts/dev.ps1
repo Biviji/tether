@@ -7,6 +7,8 @@
   Port to listen on (default 8765).
 .PARAMETER NewToken
   Generate a new secret link, invalidating old ones.
+.PARAMETER Practice
+  Practice mode: Run file runs the open file on its own; no tests or typed commands.
 .PARAMETER NoUpdate
   Start the current version without checking GitHub (see update.ps1).
 .EXAMPLE
@@ -18,6 +20,7 @@ param(
     [string]$Project = (Split-Path -Parent $PSScriptRoot),
     [int]$Port = 8765,
     [switch]$NewToken,
+    [switch]$Practice,
     [switch]$NoUpdate,
     # Ignored. There is only one phone app now; kept so older command lines still run.
     [Parameter(DontShow)][string]$WebUi
@@ -53,4 +56,5 @@ if (-not (Test-Path (Join-Path $web "out\index.html"))) {
 
 $agentArgs = @((Join-Path $repo "apps\desktop-agent\src\main.py"), $Project, "--port", $Port)
 if ($NewToken) { $agentArgs += "--new-token" }
+if ($Practice) { $agentArgs += "--practice" }
 & $python @agentArgs

@@ -3,7 +3,13 @@ from __future__ import annotations
 import io
 import unittest
 
-from main import print_qr
+from main import parse_args, print_qr
+
+
+class ParseArgsTest(unittest.TestCase):
+    def test_practice_flag(self) -> None:
+        self.assertFalse(parse_args(["proj"]).practice)
+        self.assertTrue(parse_args(["proj", "--practice"]).practice)
 
 
 class PrintQrTest(unittest.TestCase):

@@ -207,6 +207,50 @@ class PlannerTest(TempProjectCase):
             plan = self.plan(kind="file", path=rel)
             self.assertEqual((plan.tokens, plan.before, plan.builtin), (tokens, (), True), rel)
 
+    def practice(self, base_env: dict[str, str] | None = None) -> Planner:
+        return FakePlanner(PathValidator(self.root, self.settings.ignored_dirs), base_env=base_env or {"PATH": ""},
+                           build_dir=self.build, practice=True)
+
+    def test_practice_runs_a_copy_of_the_file_alone(self) -> None:
+        self.make_file("sol/two_sum.py", "print(1)\n")
+        self.make_file("sol/helper.py")
+        plan = self.practice().plan(RunRequest(id="r", kind="file", path="sol/two_sum.py", cwd="sol"))
+        self.assertEqual((plan.tokens, plan.cwd_label, plan.builtin), (("python", "two_sum.py"), "sol", True))
+        self.assertTrue(plan.cwd.is_relative_to(self.build))
+        self.assertEqual([p.name for p in plan.cwd.iterdir()], ["two_sum.py"])      # no helper.py
+        self.assertEqual((plan.cwd / "two_sum.py").read_text(), "print(1)\n")
+
+    def test_practice_starts_from_an_empty_folder_every_run(self) -> None:
+        self.make_file("a.py")
+        planner = self.practice()
+        first = planner.plan(RunRequest(id="r", kind="file", path="a.py"))
+        (first.cwd / "left_over.txt").write_text("x")
+        second = planner.plan(RunRequest(id="r", kind="file", path="a.py"))
+        self.assertEqual([p.name for p in second.cwd.iterdir()], ["a.py"])
+
+    def test_practice_compiles_next_to_the_copy_and_ignores_cargo(self) -> None:
+        self.make_file("hello.cpp")
+        self.make_file("Cargo.toml")
+        self.make_file("src/main.rs")
+        planner = self.practice()
+        plan = planner.plan(RunRequest(id="r", kind="file", path="hello.cpp"))
+        self.assertEqual(Path(plan.argv[0]), plan.cwd / f"hello{EXE}")
+        self.assertEqual(plan.before[0].argv[1], "hello.cpp")
+        rust = planner.plan(RunRequest(id="r", kind="file", path="src/main.rs"))
+        self.assertEqual(rust.before[0].tokens[0], "rustc")                         # not cargo run
+
+    def test_practice_refuses_tests_and_typed_commands(self) -> None:
+        for request in (RunRequest(id="r", kind="tests"), RunRequest(id="r", kind="command", command="npm run dev")):
+            with self.assertRaises(UnsupportedError, msg=request.kind) as caught:
+                self.practice().plan(request)
+            self.assertIn("one file at a time", caught.exception.message)
+
+    def test_practice_drops_other_places_to_find_code(self) -> None:
+        planner = self.practice({"PATH": "", "PYTHONPATH": str(self.root), "NODE_PATH": "x", "HOME": "h"})
+        self.assertNotIn("PYTHONPATH", planner.env)
+        self.assertNotIn("NODE_PATH", planner.env)
+        self.assertEqual(planner.env["HOME"], "h")
+
     def test_files_it_cant_run(self) -> None:
         self.make_file("notes.txt")
         with self.assertRaises(UnsupportedError):

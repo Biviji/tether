@@ -355,6 +355,47 @@ class StepsTest(TerminalCase):
         self.assertEqual(refused["reason"], "blocked")
 
 
+class PracticeTest(TerminalCase):
+    """Practice mode with real programs: a file runs alone, the project's other files out of reach."""
+
+    def practice(self) -> TerminalService:
+        build = self.root.parent / f"{self.root.name}-build"
+        self.addCleanup(shutil.rmtree, build, ignore_errors=True)
+        svc = self.service()
+        svc.planner = ThisPython(svc.planner.paths, build_dir=build, practice=True)
+        return svc
+
+    def run_file(self, svc: TerminalService, path: str) -> dict:
+        self.events.clear()
+        self.run_loop(svc.start(RunRequest(id=f"p{time.monotonic_ns()}", kind="file", path=path)))
+        self.run_loop(self.until(self.exited, seconds=60))
+        return self.of("run.exit")[0]
+
+    def test_a_python_file_cant_import_the_project(self) -> None:
+        self.make_file("helper.py", "VALUE = 42\n")
+        self.make_file("solve.py", "import helper\nprint(helper.VALUE)\n")
+        self.assertEqual(self.run_file(self.service(), "solve.py")["code"], 0)       # normally it can
+        done = self.run_file(self.practice(), "solve.py")
+        self.assertEqual(done["code"], 1)
+        self.assertIn("ModuleNotFoundError", self.output())
+
+    @unittest.skipUnless(shutil.which("g++"), "needs g++")
+    def test_cpp_cant_include_the_project(self) -> None:
+        self.make_file("helper.h", "int answer() { return 42; }\n")
+        self.make_file("main.cpp", '#include "helper.h"\nint main() { return answer(); }\n')
+        done = self.run_file(self.practice(), "main.cpp")
+        self.assertEqual(done["code"], 1)                                               # the compiler failed
+        self.assertIn("helper.h", self.output())
+        self.make_file("alone.cpp", '#include <cstdio>\nint main() { std::puts("alone"); }\n')
+        self.assertEqual(self.run_file(self.practice(), "alone.cpp")["code"], 0)
+        self.assertIn("alone", self.output())
+
+    def test_tests_are_refused(self) -> None:
+        refused = self.run_loop(self.practice().start(RunRequest(id="t", kind="tests")))
+        assert refused is not None
+        self.assertEqual((refused["reason"], refused["error"]), ("failed", "unsupported"))
+
+
 class LaunchFailureTest(TerminalCase):
     def test_a_program_that_wont_start(self) -> None:
         svc = self.service()

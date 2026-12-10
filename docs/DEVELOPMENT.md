@@ -34,6 +34,7 @@ npm run dev       # or: live-reloading dev server on http://localhost:3000 (no a
 .\scripts\dev.ps1                          # serves this repo itself, port 8765
 .\scripts\dev.ps1 -Project D:\code\myproj  # serves another project
 .\scripts\dev.ps1 -NoUpdate                # don't check GitHub first
+.\scripts\dev.ps1 -Project D:\leetcode -Practice   # practice mode, see below
 ```
 
 ```bash
@@ -41,6 +42,16 @@ npm run dev       # or: live-reloading dev server on http://localhost:3000 (no a
 ./scripts/dev.sh ~/code/myproj --port 9000
 ./scripts/dev.sh --no-update --new-token
 ```
+
+**Practice mode** (`-Practice`, `--practice` or `TETHER_PRACTICE=1`) is for exercises:
+
+- Run file copies the open file alone into an empty folder outside the project and runs it
+  there, so it can't import, include or build the project's other files.
+- Tests and typed commands are refused.
+- A run stops after 10 seconds.
+
+It isn't a sandbox: the file still runs as you and can read any path it names. What it prevents
+is a run reaching into the rest of the project.
 
 Before starting, `dev.ps1` runs `update.ps1` (`dev.sh` runs `update.sh`): if the repo is on `main` with no uncommitted
 changes and GitHub has newer commits, it fast-forwards, reinstalls dependencies when

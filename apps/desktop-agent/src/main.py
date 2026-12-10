@@ -53,7 +53,7 @@ def build_services(settings: Settings, token: str) -> Services:
         max_file_bytes=settings.max_file_bytes,
         max_listed_files=settings.max_listed_files,
     )
-    planner = Planner(paths, build_dir=settings.build_dir)
+    planner = Planner(paths, build_dir=settings.build_dir, practice=settings.practice)
     return Services(
         settings=settings,
         auth=AuthService(token),
@@ -65,7 +65,7 @@ def build_services(settings: Settings, token: str) -> Services:
             planner,
             Rules(SavedRules(settings.rules_file, settings.project_root), planner.in_project),
             ConsoleApprover(ConsolePrompt(sys.stdin, sys.stdout)),   # asks in the agent's own terminal
-            timeout=settings.run_timeout,
+            timeout=settings.timeout,
         ),
     )
 
@@ -94,6 +94,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--port", type=int, help="Port to listen on (default 8765, env TETHER_PORT)")
     parser.add_argument("--host", help="Interface to listen on (default all, env TETHER_HOST)")
     parser.add_argument("--new-token", action="store_true", help="Generate a new secret link")
+    parser.add_argument("--practice", action="store_true",
+                        help="Practice mode: run single files on their own, no tests or typed commands")
     return parser.parse_args(argv)
 
 
@@ -124,7 +126,7 @@ def main(argv: list[str] | None = None) -> None:
     if not project.is_dir():
         sys.exit(f"Not a folder: {project}")
     settings = Settings.from_env(project).with_overrides(
-        host=args.host, port=args.port)
+        host=args.host, port=args.port, practice=True if args.practice else None)
     missing = web.frontend_missing(settings)
     if missing:
         sys.exit(missing)
@@ -133,6 +135,8 @@ def main(argv: list[str] | None = None) -> None:
     pairing = build_pairing(LanTransport(), settings.port, token)
 
     print(f"\n  Project : {settings.project_root}")
+    if settings.practice:
+        print(f"  Mode    : practice (one file at a time, {settings.timeout:g} s limit, no tests or commands)")
     print(f"  Open on your phone (same Wi-Fi):\n  {pairing.url}\n")
     print_qr(pairing.url)
     print("\n  Ctrl+C to stop.\n")
