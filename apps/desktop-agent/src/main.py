@@ -53,7 +53,7 @@ def build_services(settings: Settings, token: str) -> Services:
         max_file_bytes=settings.max_file_bytes,
         max_listed_files=settings.max_listed_files,
     )
-    planner = Planner(paths)
+    planner = Planner(paths, build_dir=settings.build_dir)
     return Services(
         settings=settings,
         auth=AuthService(token),

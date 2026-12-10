@@ -2,11 +2,16 @@
 Turns a run request into exactly what will run: the command line, the folder and the
 environment. Run file and run tests are spelled out here as the commands a person would type,
 so the rules and the approval prompt treat them like any other command.
+
+Compiled files (C, C++, Rust without Cargo) are built into the agent's build folder, outside
+the project, so running them never adds files to the project or to git status.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import tempfile
 import sys
 from collections.abc import Mapping
 from pathlib import Path
@@ -15,15 +20,55 @@ from core.errors import NotFoundError, UnsupportedError, ValidationError
 from infrastructure.filesystem.path_validator import PathValidator
 from infrastructure.process.runner import which
 from modules.terminal.exceptions import ProgramMissing
-from modules.terminal.models import Plan, RunRequest
+from modules.terminal.models import Plan, RunRequest, Step
 from modules.terminal.rules import program_name, split_command
 
 WINDOWS = sys.platform == "win32"
 
-INTERPRETERS = {".py": "python", ".js": "node", ".mjs": "node", ".cjs": "node"}
+# Run file: the programs that can run a file (the first one installed is used), then the
+# arguments that go before the file.
+_NODE = (("node",), ())
+INTERPRETERS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    ".py": (("python",), ()),
+    ".js": _NODE, ".mjs": _NODE, ".cjs": _NODE,
+    ".ts": _NODE, ".mts": _NODE, ".cts": _NODE,       # Node 23.6+ strips the types itself
+    ".rb": (("ruby",), ()),
+    ".php": (("php",), ()),
+    ".pl": (("perl",), ()),
+    ".lua": (("lua", "lua54"), ()),
+    ".r": (("Rscript",), ()),
+    ".jl": (("julia",), ()),
+    ".exs": (("elixir",), ()),
+    ".sh": (("bash",), ()),
+    ".ps1": (("pwsh", "powershell"), ("-NoProfile", "-ExecutionPolicy", "Bypass", "-File")),
+    ".go": (("go",), ("run",)),
+    ".java": (("java",), ()),                       # Java 11+ runs a source file directly
+    ".dart": (("dart",), ("run",)),
+    ".swift": (("swift",), ()),
+    ".cs": (("dotnet",), ("run",)),                 # .NET 10+ runs a single .cs file
+}
+
+# Compiled first, then run: the compilers to try, in order.
+_CPP = ("g++", "clang++", "c++")
+COMPILERS: dict[str, tuple[str, ...]] = {
+    ".c": ("gcc", "clang", "cc"),
+    ".cpp": _CPP, ".cc": _CPP, ".cxx": _CPP, ".c++": _CPP,
+    ".rs": ("rustc",),
+}
+
+EXE = ".exe" if WINDOWS else ""
 
 # What makes a folder a Python project for "run tests" (else a package.json test script wins).
 _PYTHON_MARKERS = ("pyproject.toml", "setup.py", "setup.cfg", "pytest.ini", "tox.ini", "conftest.py", "requirements.txt")
+
+# Other projects' tests, by the file at the project root that says what the project is.
+_TEST_COMMANDS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
+    (("Cargo.toml",), ("cargo", "test")),
+    (("go.mod",), ("go", "test", "./...")),
+    (("pom.xml",), ("mvn", "test")),
+    (("build.gradle", "build.gradle.kts"), ("gradle", "test")),
+    (("*.sln", "*.csproj", "*.fsproj"), ("dotnet", "test")),
+)
 
 # cmd.exe reads these in a .cmd/.bat program's arguments (npm on Windows is npm.cmd), which would
 # make an argument a second command. Never pass them.
@@ -33,18 +78,21 @@ _VENV_NAMES = (".venv", "venv")
 
 
 class Planner:
-    def __init__(self, paths: PathValidator, base_env: Mapping[str, str] | None = None):
+    def __init__(self, paths: PathValidator, base_env: Mapping[str, str] | None = None,
+                 build_dir: Path | None = None):
+        """`build_dir`: where compiled files go, one folder per project (default: the temp folder)."""
         self.paths = paths
         self.root = paths.root
         self.env = project_env(self.root, os.environ if base_env is None else base_env)
+        self.build_dir = build_dir if build_dir is not None else Path(tempfile.gettempdir()) / "tether-build"
 
     # ------------------------------------------------------------------ requests
     def plan(self, request: RunRequest) -> Plan:
         cwd = self.folder(request.cwd)
         if request.kind == "file":
-            tokens = self._file(request.path, cwd)
-        elif request.kind == "tests":
-            tokens = self._tests(request.path, cwd)
+            return self._file(request.path, cwd)
+        if request.kind == "tests":
+            return self._builtin(self.resolve(self._tests(request.path, cwd), cwd))
         else:
             if not request.command or not request.command.strip():
                 raise ValidationError("Type a command to run")
@@ -70,21 +118,71 @@ class Planner:
     def label(self, cwd: Path) -> str:
         return "." if cwd == self.root else self.paths.relative(cwd)
 
-    def _file(self, rel: str | None, cwd: Path) -> list[str]:
+    def _file(self, rel: str | None, cwd: Path) -> Plan:
         if not rel:
             raise ValidationError("Pick a file to run")
         path = self.paths.resolve(rel)
         if not path.is_file():
             raise NotFoundError(f"No such file: {rel}")
-        program = INTERPRETERS.get(path.suffix.lower())
-        if program is None:
-            raise UnsupportedError(f"Tether can't run {path.suffix or 'that'} files yet: only Python and JavaScript")
-        return [program, self._arg(path, cwd)]
+        suffix = path.suffix.lower()
+        if suffix == ".rs" and (self.root / "Cargo.toml").is_file():
+            return self._builtin(self.resolve(["cargo", "run", *self._cargo_target(path)], cwd))
+        if suffix in COMPILERS:
+            return self._compiled(path, cwd, COMPILERS[suffix])
+        if suffix not in INTERPRETERS:
+            raise UnsupportedError(f"Tether can't run {path.suffix or 'that'} files yet")
+        programs, args = INTERPRETERS[suffix]
+        return self._builtin(self.resolve([self._installed(programs), *args, self._arg(path, cwd)], cwd))
+
+    def _compiled(self, path: Path, cwd: Path, compilers: tuple[str, ...]) -> Plan:
+        """Compile `path` into the build folder, then run what it made."""
+        compiler = self._installed(compilers)
+        binary = self._binary(path)
+        source = self._arg(path, cwd)
+        compile_step = Step((compiler, source, "-o", _shown(binary)), (self.program(compiler), source, "-o", str(binary)))
+        return Plan(tokens=(_shown(binary),), argv=(str(binary),), cwd=cwd, cwd_label=self.label(cwd),
+                    before=(compile_step,), builtin=True)
+
+    def _binary(self, path: Path) -> Path:
+        """Where `path` compiles to: the build folder mirrors the project, so names never clash."""
+        key = hashlib.sha1(str(self.root).encode("utf-8")).hexdigest()[:8]
+        rel = path.relative_to(self.root)
+        folder = self.build_dir / f"{self.root.name}-{key}" / rel.parent
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder / (path.stem + EXE)
+
+    def _cargo_target(self, path: Path) -> list[str]:
+        """`cargo run` for src/main.rs, `--bin x` for src/bin/x.rs, `--example x` for examples/x.rs."""
+        parts = path.relative_to(self.root).parts
+        if parts[:2] == ("src", "bin"):
+            return ["--bin", path.stem if len(parts) == 3 else parts[2]]
+        if parts[:1] == ("examples",):
+            return ["--example", path.stem if len(parts) == 2 else parts[1]]
+        return []
+
+    def _installed(self, names: tuple[str, ...]) -> str:
+        """The first of `names` that is installed."""
+        for name in names:
+            try:
+                self.program(name)
+            except ProgramMissing:
+                continue
+            return name
+        raise ProgramMissing(" or ".join(names))
+
+    @staticmethod
+    def _builtin(plan: Plan) -> Plan:
+        return Plan(tokens=plan.tokens, argv=plan.argv, cwd=plan.cwd, cwd_label=plan.cwd_label, builtin=True)
 
     def _tests(self, rel: str | None, cwd: Path) -> list[str]:
         target = self.paths.resolve(rel) if rel else None
         if target is not None and not target.exists():
             raise NotFoundError(f"No such file or folder: {rel}")
+        python = target is not None and target.suffix.lower() == ".py"
+        if not python and not any((self.root / marker).exists() for marker in _PYTHON_MARKERS):
+            for markers, command in _TEST_COMMANDS:
+                if any(any(self.root.glob(marker)) for marker in markers):
+                    return list(command)
         if self._npm_tests(target):
             return ["npm", "test"]
         tokens = ["python", "-m", "pytest", "-q"]
@@ -129,6 +227,14 @@ class Planner:
         if found is None:
             raise ProgramMissing(program_name(name))
         return found
+
+
+def _shown(path: Path) -> str:
+    """A path for people to read: the home folder as ~."""
+    try:
+        return "~/" + path.relative_to(Path.home()).as_posix()
+    except ValueError:
+        return path.as_posix()
 
 
 def _has_venv(env: Mapping[str, str]) -> bool:

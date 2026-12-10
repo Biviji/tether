@@ -14,7 +14,8 @@ import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from pathlib import Path
 
 from core.errors import AppError, ValidationError
 from core.logging import get_logger
@@ -23,7 +24,7 @@ from modules.terminal import events
 from modules.terminal.approval import Answer, Approval, ApprovalRequest, Approver
 from modules.terminal.commands import Planner
 from modules.terminal.exceptions import RunBlocked, RunBusy
-from modules.terminal.models import Plan, Reason, Run, RunRequest
+from modules.terminal.models import Plan, Reason, Run, RunRequest, Step
 from modules.terminal.rules import Rules, Verdict
 
 log = get_logger(__name__)
@@ -42,6 +43,9 @@ class _Live:
     pending: list[str]
     flush: asyncio.TimerHandle | None = None
     cancel: threading.Event | None = None       # set to drop a waiting approval
+    queue: list[Step] = field(default_factory=list)   # steps still to start, e.g. the program after its compiler
+    cwd: Path | None = None
+    launched: float | None = None                # when the first of several steps started
 
 
 class TerminalService:
@@ -100,7 +104,7 @@ class TerminalService:
             if self._active is not None:
                 raise RunBusy()
             plan = self.planner.plan(request)
-            verdict = self.rules.check(plan.tokens, plan.cwd)
+            verdict = self._verdict(plan)
             if verdict is Verdict.BLOCK:
                 raise RunBlocked(plan.command)
         except AppError as exc:
@@ -138,24 +142,44 @@ class TerminalService:
         self._launch(run, plan)
         return None
 
+    def _verdict(self, plan: Plan) -> Verdict:
+        """Blocked if any step is; allowed if every step is, or Tether made the plan itself."""
+        verdicts = [self.rules.check(step.tokens, plan.cwd) for step in plan.steps]
+        if Verdict.BLOCK in verdicts:
+            return Verdict.BLOCK
+        if plan.builtin or all(v is Verdict.ALLOW for v in verdicts):
+            return Verdict.ALLOW
+        return Verdict.ASK
+
     def _launch(self, run: Run, plan: Plan) -> None:
+        live = self._live[run.id]
+        live.queue = list(plan.steps)
+        live.cwd = plan.cwd
+        live.launched = time.monotonic() if len(plan.steps) > 1 else None
+        if not self._step(run, live):
+            return
+        run.state = "running"
+        log.info("run %s: %s (in %s)", run.id, run.command, run.cwd)
+        self._broadcast(events.started(run))
+
+    def _step(self, run: Run, live: _Live) -> bool:
+        """Start the next step. False when it couldn't start (the run is then over)."""
         loop = self._loop
-        assert loop is not None
+        assert loop is not None and live.cwd is not None
+        step = live.queue.pop(0)
         try:
             run.process = self._start(
-                plan.argv,
-                cwd=plan.cwd,
+                step.argv,
+                cwd=live.cwd,
                 env=self.planner.env,
                 timeout=self.timeout,
                 on_output=lambda text: loop.call_soon_threadsafe(self._output, run, text),
                 on_exit=lambda done: loop.call_soon_threadsafe(self._exited, run, done),
             )
         except runner.LaunchFailed as exc:
-            self._finish(run, "failed", message=f"Couldn't start {plan.tokens[0]}: {exc}", error="error")
-            return
-        run.state = "running"
-        log.info("run %s: %s (in %s)", run.id, run.command, run.cwd)
-        self._broadcast(events.started(run))
+            self._finish(run, "failed", message=f"Couldn't start {step.tokens[0]}: {exc}", error="error")
+            return False
+        return True
 
     # ------------------------------------------------------------------ output and exit
     def _output(self, run: Run, text: str) -> None:
@@ -183,7 +207,14 @@ class TerminalService:
 
     def _exited(self, run: Run, done: runner.Exit) -> None:
         self._flush(run)                          # all output before the exit
-        self._finish(run, done.reason, code=done.code, duration=done.duration)  # type: ignore[arg-type]
+        live = self._live.get(run.id)
+        if live is not None and live.queue and done.reason == "exited" and done.code == 0:
+            self._step(run, live)                 # compiled: now run it
+            return
+        duration = done.duration
+        if live is not None and live.launched is not None:
+            duration = time.monotonic() - live.launched     # all the steps, not just the last
+        self._finish(run, done.reason, code=done.code, duration=duration)  # type: ignore[arg-type]
 
     def _finish(self, run: Run, reason: Reason, *, code: int | None = None, duration: float | None = None,
                 message: str = "", error: str | None = None) -> None:

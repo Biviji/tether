@@ -134,9 +134,11 @@ Scan it with the iPhone, add the page to the home screen, and from then on Tethe
   *merge conflict*.
 
 ### 3.3 Run code on the PC
-- **Run file** runs the open file with its interpreter (`python`, `node`), using the project's
-  `.venv` when there is one.
-- **Tests** runs `python -m pytest -q`, or `npm test` in a JavaScript project.
+- **Run file** runs the open file: Python (with the project's `.venv` when there is one),
+  JavaScript and TypeScript, Java, Go, C#, Ruby, PHP, Perl, Lua, R, Julia, Dart, Swift, bash and
+  PowerShell. C, C++ and Rust are compiled first, into a folder outside the project.
+- **Tests** runs `python -m pytest -q`, or `cargo test`, `go test`, `mvn test`, `gradle test`,
+  `dotnet test` or `npm test`, whichever fits the project.
 - **A command line** for anything else, such as `python -m unittest -v`.
 - Output streams live into a terminal view (xterm.js), with exit code and duration. A failed run
   has **Copy error** and **Run again**, and **History** keeps past runs.

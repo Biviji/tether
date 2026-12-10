@@ -72,7 +72,7 @@ export function RunScreen({ run, online, outdated, project, file, files, onHisto
 
   const runFile = () => {
     if (!canRun(file)) {
-      toast("Open a Python or JavaScript file in the editor first", { tone: "danger" });
+      toast("Open a file of code in the editor first", { tone: "danger" });
       return;
     }
     run.runFile(file);

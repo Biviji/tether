@@ -119,9 +119,27 @@ goes to every connected phone. One run at a time.
 
 | `kind` | runs |
 |---|---|
-| `file` | `path` with its interpreter: `python` for `.py`, `node` for `.js`, `.mjs` and `.cjs` |
-| `tests` | the project's tests: `python -m pytest -q` (or `npm test` when `package.json` has a test script and there is no Python test setup), limited to `path` when given |
+| `file` | `path` with the program for its type, see below |
+| `tests` | the project's tests: `python -m pytest -q`, limited to `path` when given. Without a Python test setup, the file at the project root picks instead: `Cargo.toml` → `cargo test`, `go.mod` → `go test ./...`, `pom.xml` → `mvn test`, `build.gradle(.kts)` → `gradle test`, `*.sln`/`*.csproj` → `dotnet test`, a `package.json` test script → `npm test` |
 | `command` | `command`, a command line typed on the phone |
+
+Run file uses the first installed program for the file's type:
+
+| files | runs |
+|---|---|
+| `.py` | `python` |
+| `.js` `.mjs` `.cjs` `.ts` `.mts` `.cts` | `node` (TypeScript needs Node 23.6+) |
+| `.rb` `.php` `.pl` `.lua` `.r` `.jl` `.exs` `.sh` | `ruby`, `php`, `perl`, `lua`, `Rscript`, `julia`, `elixir`, `bash` |
+| `.ps1` | `pwsh` or `powershell -NoProfile -ExecutionPolicy Bypass -File` |
+| `.go` `.java` `.dart` `.swift` `.cs` | `go run`, `java` (11+), `dart run`, `swift`, `dotnet run` (.NET 10+) |
+| `.c` | compiled with `gcc`, `clang` or `cc`, then run |
+| `.cpp` `.cc` `.cxx` `.c++` | compiled with `g++`, `clang++` or `c++`, then run |
+| `.rs` | `cargo run` in a Cargo project (`--bin`/`--example` for `src/bin/` and `examples/`), else compiled with `rustc`, then run |
+
+A compiled file is built into the agent's build folder (`~/.remote-ide/build`), never into the
+project. Its run's `command` shows both steps, e.g. `g++ main.cpp -o ~/.remote-ide/build/…/main.exe && ~/.remote-ide/build/…/main.exe`;
+the program runs only when the compiler exits with 0, and the run's `code` is that of the last step
+that ran. It is still one run: one `run.start` and one `run.exit`.
 
 `id` is chosen by the phone: 1 to 64 letters, digits, `-` or `_`, new for each run. `cwd` is the
 folder to run in, project-relative (default: the project root); it can't be inside `.git` or outside
@@ -131,7 +149,8 @@ split on spaces, with `"…"` or `'…'` around an argument that has spaces in i
 
 Each run is checked against the rules for its folder before it starts:
 
-- **Allowed** runs start at once. Built in: `python <file>.py`, `node <file>.js` (a file inside the
+- **Allowed** runs start at once. Built in: whatever Run file and Tests start (they run the project's
+  own files and tests), `python <file>.py`, `node <file>.js` (a file inside the
   project), `python -m pytest`, `pytest`, `python -m unittest`, `npm test`, `npm start` and `npm run <script>`,
   each with any further arguments. Plus whatever was "always" allowed on the PC.
 - **Blocked** runs never start: e.g. `rm -rf`, `format`, `shutdown`.
