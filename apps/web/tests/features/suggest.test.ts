@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { completion, editDistance, nextLetters, suggest, vocabulary, wordAt } from "@/features/editor/suggest";
+import { completion, correction, editDistance, nextLetters, suggest, vocabulary, wordAt } from "@/features/editor/suggest";
 
 const CODE = `class Solution:
     def twoSum(self, nums, target):
@@ -71,5 +71,26 @@ describe("word completion", () => {
     expect(completion("def", "a.py", " ")).toBe("def");
     expect(completion("seen", "a.py", "")).toBe("seen");
     expect(completion("const", "a.ts", "\n")).toBe("const ");
+  });
+});
+
+describe("autocorrect", () => {
+  const js = vocabulary("const total = count + 1\nconst num = 2\n", "a.js");
+
+  it("fixes a slip in a known name or keyword", () => {
+    expect(correction("fnction", js)).toBe("function");        // a missing letter
+    expect(correction("retrun", js)).toBe("return");           // two letters swapped
+    expect(correction("totel", js)).toBe("total");             // a wrong letter
+    expect(correction("cuont", js)).toBe("count");
+  });
+
+  it("leaves alone what is known, short, new or only differently cased", () => {
+    expect(correction("total", js)).toBeNull();                // already right
+    expect(correction("cnt", js)).toBeNull();                  // too short to judge
+    expect(correction("nums", js)).toBeNull();                 // a new name made from num
+    expect(correction("totals", js)).toBeNull();
+    expect(correction("Total", js)).toBeNull();                // case is the coder's choice
+    expect(correction("ftotal", js)).toBeNull();               // first letter differs
+    expect(correction("banana", js)).toBeNull();               // nothing close
   });
 });

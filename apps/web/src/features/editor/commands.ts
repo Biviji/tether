@@ -151,6 +151,12 @@ export const moveCaret = (direction: "left" | "right" | "up" | "down", by = 1): 
   return { selection: EditorSelection.cursor(pos) };
 };
 
+/** Put back the word that autocorrect replaced, if the corrected word is still there. */
+export const restoreWord = (from: number, corrected: string, original: string): Command => (state) =>
+  state.sliceDoc(from, from + corrected.length) === corrected
+    ? { changes: { from, to: from + corrected.length, insert: original } }
+    : null;
+
 /** Replace the word typed before the caret, starting at `from`, with a picked completion. */
 export const complete = (from: number, text: string): Command => (state) => replace(from, main(state).head, text);
 

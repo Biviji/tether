@@ -4,6 +4,10 @@
  * names you already used are one tap away. A slip of the finger is forgiven: "retrun"
  * still offers "return".
  *
+ * And, like a phone, it autocorrects: a finished word that isn't a name in the file or
+ * a keyword, but is a slip away from exactly one, is fixed when the word ends (see
+ * correction()).
+ *
  * Also predicts which letter is likely next, so the keyboard can make those keys a
  * little easier to hit (see keyboard/targeting.ts).
  */
@@ -137,6 +141,38 @@ export function suggest(prefix: string, words: Vocabulary, limit = 3): string[] 
   }
   ranked.sort((a, b) => a.tier - b.tier || b.count - a.count || a.word.length - b.word.length || a.word.localeCompare(b.word));
   return ranked.slice(0, limit).map((r) => r.word);
+}
+
+/** Words shorter than this are never corrected: "fo" could be anything. */
+export const MIN_CORRECT = 4;
+
+/**
+ * The word a finished `typed` word was most likely meant to be, or null to leave it alone.
+ * Only a slip counts (one wrong, missing, extra or swapped letter; two in a long word),
+ * with the same first letter: "fnction" is "function", "retrun" is "return". A word the
+ * file already uses is never corrected, and neither is a shorter or longer version of a
+ * known name ("nums" next to "num"), which is how new names are made. Case is left alone.
+ */
+export function correction(typed: string, words: Vocabulary): string | null {
+  if (typed.length < MIN_CORRECT || words.has(typed)) return null;
+  const lower = typed.toLowerCase();
+  const slips = typed.length >= 7 ? 2 : 1;
+  let best: string | null = null;
+  let bestScore = Infinity;
+  let bestCount = 0;
+  for (const [word, count] of words) {
+    if (Math.abs(word.length - typed.length) > slips) continue;
+    const wordLower = word.toLowerCase();
+    if (wordLower[0] !== lower[0] || wordLower.startsWith(lower) || lower.startsWith(wordLower)) continue;
+    const score = editDistance(lower, wordLower);
+    if (score > slips) continue;
+    if (score < bestScore || (score === bestScore && count > bestCount)) {
+      best = word;
+      bestScore = score;
+      bestCount = count;
+    }
+  }
+  return best;
 }
 
 /**

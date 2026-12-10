@@ -23,6 +23,7 @@ import {
 import { tags as t } from "@lezer/highlight";
 import { indent, outdent, run, smartBackspace, smartEnter, straightQuotes, type Command } from "../commands";
 import { conflictMarkers } from "./conflicts";
+import { correctedMark } from "./corrected";
 
 /** The language for a file, from its extension; null for plain text. */
 export function languageFor(path: string | null): LanguageSupport | null {
@@ -143,6 +144,7 @@ export function editorExtensions(path: string | null, ...more: Extension[]): Ext
     language ?? [],
     theme,
     conflictMarkers,
+    correctedMark,
     smartKeys,
     keymap.of([...historyKeymap, ...defaultKeymap]),
     straightQuotes(path),
