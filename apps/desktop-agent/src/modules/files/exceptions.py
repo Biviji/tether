@@ -14,6 +14,11 @@ class FileAlreadyExistsError(ConflictError):
         super().__init__(message)
 
 
+class FolderAlreadyExistsError(ConflictError):
+    def __init__(self, message: str = "That folder already exists"):
+        super().__init__(message)
+
+
 class SameNameError(ValidationError):
     def __init__(self, message: str = "That's already the file's name"):
         super().__init__(message)

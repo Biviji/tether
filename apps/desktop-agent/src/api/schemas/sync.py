@@ -38,6 +38,11 @@ class DeleteMessage(BaseModel):
     path: StrictStr
 
 
+class MkdirMessage(BaseModel):
+    type: Literal["mkdir"]
+    path: StrictStr
+
+
 class CloseMessage(BaseModel):
     type: Literal["close"]
 
@@ -47,9 +52,9 @@ class PingMessage(BaseModel):
 
 
 ClientMessage = Annotated[
-    Union[OpenMessage, WriteMessage, RenameMessage, DeleteMessage, CloseMessage, PingMessage],
+    Union[OpenMessage, WriteMessage, RenameMessage, DeleteMessage, MkdirMessage, CloseMessage, PingMessage],
     Field(discriminator="type"),
 ]
-MESSAGE_TYPES = frozenset({"open", "write", "rename", "delete", "close", "ping"})
+MESSAGE_TYPES = frozenset({"open", "write", "rename", "delete", "mkdir", "close", "ping"})
 
 client_message = TypeAdapter(ClientMessage)

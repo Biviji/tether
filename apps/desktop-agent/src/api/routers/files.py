@@ -11,4 +11,4 @@ router = APIRouter(prefix="/api", tags=["files"], dependencies=[Depends(require_
 @router.get("/files", response_model=FileListResponse)
 def list_files(services: Services = Depends(get_services)) -> FileListResponse:
     listing = services.files.list_files()
-    return FileListResponse(root=listing.root_name, files=listing.files)
+    return FileListResponse(root=listing.root_name, files=listing.files, folders=listing.folders)

@@ -10,12 +10,13 @@ from pathlib import Path
 
 
 class LocalFileSystem:
-    def walk_files(self, root: Path, keep_dir: Callable[[str], bool]) -> Iterator[Path]:
-        """Every file under root, sorted, skipping folders for which keep_dir() is False."""
+    def walk(self, root: Path, keep_dir: Callable[[str], bool]) -> Iterator[tuple[list[Path], list[Path]]]:
+        """For each folder under root, top down: its subfolders and its files, sorted.
+        Folders for which keep_dir() is False are skipped with everything in them."""
         for dirpath, dirnames, filenames in os.walk(root):
             dirnames[:] = sorted(d for d in dirnames if keep_dir(d))
-            for name in sorted(filenames):
-                yield Path(dirpath) / name
+            here = Path(dirpath)
+            yield [here / d for d in dirnames], [here / f for f in sorted(filenames)]
 
     def size(self, path: Path) -> int:
         return path.stat().st_size
@@ -43,6 +44,10 @@ class LocalFileSystem:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.touch()
         return True
+
+    def make_dir(self, path: Path) -> None:
+        """Create the folder and any missing parents. FileExistsError if it's already there."""
+        path.mkdir(parents=True)
 
     def is_file(self, path: Path) -> bool:
         return path.is_file()
