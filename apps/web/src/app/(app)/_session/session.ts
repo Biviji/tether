@@ -181,6 +181,11 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
       case "deleted":
         finishDelete(msg.path);
         break;
+      case "made":
+        explorer.addFolder(msg.path);
+        lastDir = msg.path;                     // the next New file starts in it
+        toast(`Created ${msg.path}/`, { tag: "PC", tone: "ok" });
+        break;
       case "run.approval":
       case "run.start":
       case "run.output":
@@ -287,15 +292,12 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     openFile(path, true);
   }
 
-  /**
-   * The agent has no empty folders (nor does git), so a new folder starts with its first
-   * file: ask for the folder, then for a file in it. The agent creates both on save.
-   */
+  /** An empty folder on the PC. Once the PC confirms ("made"), New file starts in it. */
   async function createFolder(inFolder?: string) {
     const parent = inFolder ?? lastDir;
     const folder = await askForPath({
       title: "New folder",
-      submitLabel: "Next",
+      submitLabel: "Create",
       initial: parent ? `${parent}/` : "",
       folder: true,
       validate: (next) => {
@@ -304,7 +306,8 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
         return "";
       },
     });
-    if (folder) await createFile(folder);
+    if (!folder) return;
+    if (!socket?.send({ type: "mkdir", path: folder })) notConnected();
   }
 
   async function renameFile(path: string) {

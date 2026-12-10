@@ -17,12 +17,11 @@ interface Dir {
 
 export const MAX_SEARCH_RESULTS = MAX_FILE_MATCHES;
 
-function buildTree(files: readonly string[]): Dir {
+function buildTree(files: readonly string[], folders: readonly string[]): Dir {
   const root: Dir = { dirs: new Map(), files: [] };
-  for (const path of files) {
-    const parts = path.split("/");
+  const folderOf = (parts: string[]) => {
     let node = root;
-    for (const part of parts.slice(0, -1)) {
+    for (const part of parts) {
       let next = node.dirs.get(part);
       if (!next) {
         next = { dirs: new Map(), files: [] };
@@ -30,15 +29,17 @@ function buildTree(files: readonly string[]): Dir {
       }
       node = next;
     }
-    node.files.push(path);
-  }
+    return node;
+  };
+  for (const folder of folders) folderOf(folder.split("/"));     // empty ones show too
+  for (const path of files) folderOf(path.split("/").slice(0, -1)).files.push(path);
   return root;
 }
 
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
 
 /** Folders first, then files, each sorted by name; only inside open folders. */
-export function visibleRows(files: readonly string[], open: ReadonlySet<string>): TreeRow[] {
+export function visibleRows(files: readonly string[], open: ReadonlySet<string>, folders: readonly string[] = []): TreeRow[] {
   const rows: TreeRow[] = [];
   const walk = (node: Dir, prefix: string, depth: number) => {
     for (const name of [...node.dirs.keys()].sort(byName)) {
@@ -51,7 +52,7 @@ export function visibleRows(files: readonly string[], open: ReadonlySet<string>)
       rows.push({ kind: "file", path, name: baseName(path), depth });
     }
   };
-  walk(buildTree(files), "", 0);
+  walk(buildTree(files, folders), "", 0);
   return rows;
 }
 
@@ -67,8 +68,10 @@ export function searchRows(files: readonly string[], query: string, limit = MAX_
 }
 
 /** What the tree shows: search results while there is a query, otherwise the open folders. */
-export function treeRows(files: readonly string[], open: ReadonlySet<string>, query: string): TreeRow[] {
-  return query.trim() ? searchRows(files, query) : visibleRows(files, open);
+export function treeRows(
+  files: readonly string[], open: ReadonlySet<string>, query: string, folders: readonly string[] = [],
+): TreeRow[] {
+  return query.trim() ? searchRows(files, query) : visibleRows(files, open, folders);
 }
 
 /** Every folder that contains `path`, outermost first: open these to reveal it. */

@@ -98,6 +98,12 @@ export const NewFileIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const NewFolderIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3 6.5A1.8 1.8 0 0 1 4.8 4.7h3.2l1.6 2h5.6a1.8 1.8 0 0 1 1.8 1.8v5.7a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 14.2zM10 8.8v4.4M7.8 11h4.4" />
+  </Icon>
+);
+
 export const RenameIcon = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="10" cy="10" r="2.6" />

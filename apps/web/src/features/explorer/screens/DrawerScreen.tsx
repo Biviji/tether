@@ -36,7 +36,10 @@ export function DrawerScreen({ explorer, open, current, onClose, onOpen, onCreat
   useEffect(() => {
     close.current = onClose;
   });
-  const rows = useMemo(() => treeRows(state.files, state.open, state.query), [state.files, state.open, state.query]);
+  const rows = useMemo(
+    () => treeRows(state.files, state.open, state.query, state.folders),
+    [state.files, state.open, state.query, state.folders],
+  );
 
   // On open: unfold the folders around the open file, then bring its row into view.
   useEffect(() => {

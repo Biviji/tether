@@ -11,6 +11,8 @@ import { ancestors } from "./tree";
 export interface ExplorerState {
   root: string | null;
   files: string[];
+  /** Every folder the agent listed, empty ones too, plus folders made since. */
+  folders: string[];
   status: "idle" | "loading" | "ready" | "error";
   error: string | null;
   /** The agent refused the link while loading. */
@@ -30,6 +32,7 @@ export function createExplorerStore(fetchListing: () => Promise<FileListing>) {
   const store = createStore<ExplorerState>({
     root: null,
     files: [],
+    folders: [],
     status: "idle",
     error: null,
     unauthorized: false,
@@ -49,10 +52,11 @@ export function createExplorerStore(fetchListing: () => Promise<FileListing>) {
         const listing = await fetchListing();
         if (id !== loads) return;                       // a newer load finished or is running
         const first = store.get().root === null;
-        store.set({ root: listing.root, files: sorted(listing.files), status: "ready", unauthorized: false });
+        const folders = sorted(listing.folders ?? []);
+        store.set({ root: listing.root, files: sorted(listing.files), folders, status: "ready", unauthorized: false });
         if (first && listing.files.length < 40) {
           // A small project (a LeetCode folder): start with every folder open.
-          store.set({ open: new Set(listing.files.flatMap(ancestors)) });
+          store.set({ open: new Set([...listing.files.flatMap(ancestors), ...folders]) });
         }
       } catch (err) {
         if (id !== loads) return;
@@ -63,8 +67,14 @@ export function createExplorerStore(fetchListing: () => Promise<FileListing>) {
 
     hasFile: (path: string) => store.get().files.includes(path),
 
-    /** Folders only exist through the files in them (the listing has no empty folders). */
-    hasFolder: (path: string) => store.get().files.some((file) => file.startsWith(`${path}/`)),
+    hasFolder: (path: string) =>
+      store.get().folders.includes(path) || store.get().files.some((file) => file.startsWith(`${path}/`)),
+
+    /** A folder the PC just made: it shows, open, with the folders above it open too. */
+    addFolder(path: string) {
+      const chain = [...ancestors(path), path];
+      store.set((s) => ({ folders: sorted([...s.folders, ...chain]), open: new Set([...s.open, ...chain]), undo: null }));
+    },
 
     /** A file the phone just created, so it shows up without a refresh. */
     addFile(path: string) {
@@ -100,10 +110,10 @@ export function createExplorerStore(fetchListing: () => Promise<FileListing>) {
      * collapse, or every folder if there is nothing to go back to.
      */
     toggleCollapse() {
-      const { open, undo, files } = store.get();
+      const { open, undo, files, folders } = store.get();
       if (open.size > 0) store.set({ open: new Set(), undo: open });
       else if (undo) store.set({ open: undo, undo: null });
-      else store.set({ open: new Set(files.flatMap(ancestors)), undo: null });
+      else store.set({ open: new Set([...files.flatMap(ancestors), ...folders]), undo: null });
     },
 
     /** Show open file: no search in the way, and the folders above it open (others stay as they are). */
