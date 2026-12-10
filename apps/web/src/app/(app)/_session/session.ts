@@ -33,8 +33,6 @@ import { showView } from "../_shell/navigation";
  *                           └──────▶ connection store     (status pill, screens)
  */
 
-export const DEFAULT_NEW_FILE_DIR = "leetcode/";
-
 /** Offered as chips in the New file sheet: the editor's languages first, then common text files. */
 export const NEW_FILE_TYPES = ["py", "js", "ts", "java", "go", "json", "md", "txt", "html", "css"] as const;
 
@@ -183,6 +181,11 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
       case "deleted":
         finishDelete(msg.path);
         break;
+      case "made":
+        explorer.addFolder(msg.path);
+        lastDir = msg.path;                     // the next New file starts in it
+        toast(`Created ${msg.path}/`, { tag: "PC", tone: "ok" });
+        break;
       case "run.approval":
       case "run.start":
       case "run.output":
@@ -269,7 +272,7 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     const path = await askForPath({
       title: "New file",
       submitLabel: "Create",
-      initial: folder ? `${folder}/` : DEFAULT_NEW_FILE_DIR,
+      initial: folder ? `${folder}/` : "",
       types: NEW_FILE_TYPES,
       validate: (next) => {
         // Picking a type before typing a name leaves just ".py".
@@ -289,15 +292,12 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
     openFile(path, true);
   }
 
-  /**
-   * The agent has no empty folders (nor does git), so a new folder starts with its first
-   * file: ask for the folder, then for a file in it. The agent creates both on save.
-   */
+  /** An empty folder on the PC. Once the PC confirms ("made"), New file starts in it. */
   async function createFolder(inFolder?: string) {
     const parent = inFolder ?? lastDir;
     const folder = await askForPath({
       title: "New folder",
-      submitLabel: "Next",
+      submitLabel: "Create",
       initial: parent ? `${parent}/` : "",
       folder: true,
       validate: (next) => {
@@ -306,7 +306,8 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
         return "";
       },
     });
-    if (folder) await createFile(folder);
+    if (!folder) return;
+    if (!socket?.send({ type: "mkdir", path: folder })) notConnected();
   }
 
   async function renameFile(path: string) {
@@ -320,8 +321,13 @@ export function createSession(token: string | null, deps: SessionDeps = {}) {
       submitLabel: "Rename",
       initial: path,
       select: nameStemRange(path),
+      types: NEW_FILE_TYPES,                                // a chip swaps the extension
       validate: (next) => {
         if (next === path) return "That's already the file's name.";
+        const name = baseName(next);
+        if (name.startsWith(".") && (NEW_FILE_TYPES as readonly string[]).includes(name.slice(1))) {
+          return `Add a name before ${name}.`;
+        }
         const caseOnly = next.toLowerCase() === path.toLowerCase();
         if (!caseOnly && explorer.hasFile(next)) return "A file with that name already exists.";
         return "";

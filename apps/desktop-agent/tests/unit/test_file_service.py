@@ -4,7 +4,7 @@ import os
 
 from core.errors import ValidationError
 from modules.files.exceptions import (
-    FileAlreadyExistsError, FileMissingError, FileTooLargeError, NotATextFileError, SameNameError,
+    FileAlreadyExistsError, FileMissingError, FolderAlreadyExistsError, FileTooLargeError, NotATextFileError, SameNameError,
 )
 from tests.helpers import TempProjectCase
 
@@ -22,6 +22,13 @@ class ListFilesTest(TempProjectCase):
 
         self.assertEqual(listing.root_name, self.root.name)
         self.assertEqual(listing.files, ["b.py", "src/a.py"])
+        self.assertEqual(listing.folders, ["src"])
+
+    def test_lists_empty_folders_too(self) -> None:
+        self.make_file("a.py")
+        (self.root / "empty/inner").mkdir(parents=True)
+        (self.root / ".hidden").mkdir()
+        self.assertEqual(self.file_service().list_files().folders, ["empty", "empty/inner"])
 
     def test_stops_at_the_listing_limit(self) -> None:
         for i in range(5):
@@ -109,6 +116,27 @@ class RenameTest(TempProjectCase):
             files.rename("a.py", ".git/a.py")
         self.assertEqual((self.root / "a.py").read_bytes(), b"a")
         self.assertEqual((self.root / "b.py").read_bytes(), b"b")
+
+
+class MakeFolderTest(TempProjectCase):
+    def test_makes_an_empty_folder_with_its_parents(self) -> None:
+        self.assertEqual(self.file_service().make_folder("a/b"), "a/b")
+        self.assertTrue((self.root / "a/b").is_dir())
+        self.assertEqual(list((self.root / "a/b").iterdir()), [])
+
+    def test_refusals(self) -> None:
+        self.make_file("pkg/a.py")
+        files = self.file_service()
+
+        with self.assertRaises(FolderAlreadyExistsError):
+            files.make_folder("pkg")
+        with self.assertRaises(FileAlreadyExistsError):
+            files.make_folder("pkg/a.py")
+        with self.assertRaises(ValidationError):
+            files.make_folder("../outside")
+        with self.assertRaises(ValidationError):
+            files.make_folder("node_modules/x")
+        self.assertFalse((self.root.parent / "outside").exists())
 
 
 class DeleteTest(TempProjectCase):

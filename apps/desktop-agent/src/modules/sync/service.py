@@ -175,6 +175,9 @@ class SyncSession:
             self.close()                        # nothing left to watch
         return events.deleted(path)
 
+    def make_folder(self, path: str) -> Event:
+        return events.made(self._files.make_folder(path))
+
     # --------------------------------------------------------------- watching
     def check_external(self) -> Event | None:
         """If the open file changed on the PC, return an `external` event for the phone."""

@@ -1,4 +1,4 @@
-# Phone ↔ agent protocol (v0.7)
+# Phone ↔ agent protocol (v0.8)
 
 The contract between `apps/web` (the phone app) and `apps/desktop-agent`. Both sides must follow it, and
 changing it means updating both. It's written down three ways:
@@ -29,6 +29,7 @@ project it is connected to, and know that a reconnect has completed.
 | `close` | | Stop watching the open file. |
 | `rename` | `path`, `to` | Rename or move a file. `to` may change the folder; missing folders are created. Fails if `to` already exists. |
 | `delete` | `path` | Delete a file (not a folder). If it was the open file, the agent stops watching it. |
+| `mkdir` | `path` | Create an empty folder, and any missing folders above it. Fails if `path` already exists. |
 | `ping` | | Keep-alive. |
 | `run.start` | `id`, `kind`, `path?`, `command?`, `cwd?` | Run a file, the tests or a command on the PC, see "Running code". |
 | `run.stop` | `id` | Stop that run. |
@@ -42,6 +43,7 @@ project it is connected to, and know that a reconnect has completed.
 | `external` | `path`, `content`, `base` | The file changed on the PC (e.g. edited in PyCharm). |
 | `renamed` | `from`, `to` | The rename is done. If `from` was the open file, the agent now watches `to`. |
 | `deleted` | `path` | The file is gone. |
+| `made` | `path` | The new folder is on disk. |
 | `error` | `code`, `message`, `op?` | Something failed. `message` is for people; `code` is for code; `op` is the `type` of the request that failed. |
 | `pong` | | Reply to `ping`. |
 | `run.approval` | `id`, `command`, `cwd` | The run waits for someone at the PC to allow it. |
@@ -67,6 +69,7 @@ An agent that sends no `hello` speaks v0.1.
 | 0.5 | Running code: `run.*` messages and `/api/run/*` history. |
 | 0.6 | Syntax check of C and C++: `POST /api/check`. The WebSocket is unchanged. |
 | 0.7 | `POST /api/check` also checks Python, JavaScript, TypeScript, Java, Go, Rust, Ruby, PHP, Lua, shell and PowerShell. |
+| 0.8 | `mkdir` and `made`: create an empty folder. `GET /api/files` also lists `folders`, empty ones included. |
 
 ### Rules
 - Full-content writes, debounced on the phone (150 ms). Simple and safe for source files under 1 MB.
@@ -196,7 +199,7 @@ See `openapi.yaml` for the exact shapes.
 | `GET /` | no | the phone page, `index.html` of the static export. It reads `?t=` itself and explains a missing or refused link |
 | `GET /_next/*`, `/brand/*`, ... | no | any file of the static export (`apps/web/out/`). Hashed `/_next/static/*` files are cached for a year |
 | `GET /<view>/` | no | any other page-like path falls back to `index.html`, so client-side views survive a reload |
-| `GET /api/files?t=` | yes | `{ root, files }` |
+| `GET /api/files?t=` | yes | `{ root, files, folders }` |
 | `/api/git/*?t=` | yes | git, see below |
 | `/api/run/*?t=` | yes | run history, see below |
 | `POST /api/check?t=` | yes | syntax check, see below |

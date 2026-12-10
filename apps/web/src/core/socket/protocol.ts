@@ -1,5 +1,5 @@
 /**
- * WebSocket messages between the phone and the agent, protocol v0.5.
+ * WebSocket messages between the phone and the agent, protocol v0.8.
  * Written by hand from packages/protocol/events.schema.json (generated later, Phase 4).
  * PROTOCOL.md has the rules around them, most importantly the ordering rules.
  */
@@ -14,6 +14,8 @@ export type WriteMessage = {
 };
 export type RenameMessage = { type: "rename"; path: string; to: string };
 export type DeleteMessage = { type: "delete"; path: string };
+/** Create an empty folder (protocol 0.8). */
+export type MkdirMessage = { type: "mkdir"; path: string };
 export type CloseMessage = { type: "close" };
 export type PingMessage = { type: "ping" };
 /** "Running code" in PROTOCOL.md. `id` is chosen by the phone: 1 to 64 of A-Z a-z 0-9 - _. */
@@ -22,7 +24,7 @@ export type RunStartMessage = { type: "run.start"; id: string; kind: RunKind; pa
 export type RunStopMessage = { type: "run.stop"; id: string };
 
 export type PhoneMessage =
-  | OpenMessage | WriteMessage | RenameMessage | DeleteMessage | CloseMessage | PingMessage | RunStartMessage
+  | OpenMessage | WriteMessage | RenameMessage | DeleteMessage | MkdirMessage | CloseMessage | PingMessage | RunStartMessage
   | RunStopMessage;
 
 // ---------------------------------------------------------------- agent -> phone
@@ -33,6 +35,8 @@ export type AckEvent = { type: "ack"; path: string; seq: number; base?: string; 
 export type ExternalEvent = { type: "external"; path: string; content: string; base?: string };
 export type RenamedEvent = { type: "renamed"; from: string; to: string };
 export type DeletedEvent = { type: "deleted"; path: string };
+/** The folder from `mkdir` is on disk. */
+export type MadeEvent = { type: "made"; path: string };
 export type ErrorCode = "invalid" | "not_found" | "conflict" | "unsupported" | "error";
 export type ErrorEvent = { type: "error"; code: ErrorCode; message: string; op?: PhoneMessage["type"] };
 export type PongEvent = { type: "pong" };
@@ -51,11 +55,11 @@ export type RunExitEvent = {
 export type RunEvent = RunApprovalEvent | RunStartedEvent | RunOutputEvent | RunExitEvent;
 
 export type AgentEvent =
-  | HelloEvent | OpenedEvent | AckEvent | ExternalEvent | RenamedEvent | DeletedEvent | ErrorEvent | PongEvent
+  | HelloEvent | OpenedEvent | AckEvent | ExternalEvent | RenamedEvent | DeletedEvent | MadeEvent | ErrorEvent | PongEvent
   | RunEvent;
 
 const AGENT_EVENT_TYPES = new Set<AgentEvent["type"]>([
-  "hello", "opened", "ack", "external", "renamed", "deleted", "error", "pong", "run.approval", "run.start",
+  "hello", "opened", "ack", "external", "renamed", "deleted", "made", "error", "pong", "run.approval", "run.start",
   "run.output", "run.exit",
 ]);
 

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 class FileListing:
     root_name: str          # project folder name, shown as the title on the phone
     files: list[str]        # project-relative paths, "/" separated, sorted
+    folders: list[str]      # every listed folder, empty ones too; same form, sorted
 
 
 @dataclass(frozen=True)

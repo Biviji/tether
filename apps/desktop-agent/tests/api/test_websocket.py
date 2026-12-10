@@ -120,6 +120,10 @@ class WebSocketTest(TempProjectCase, unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.recv(), {"type": "deleted", "path": "a.py"})
         self.assertFalse((self.root / "a.py").exists())
 
+    async def test_mkdir_makes_an_empty_folder(self) -> None:
+        self.assertEqual(await self.request({"type": "mkdir", "path": "leet/arrays"}), {"type": "made", "path": "leet/arrays"})
+        self.assertTrue((self.root / "leet/arrays").is_dir())
+
     async def test_errors_carry_op_and_code(self) -> None:
         self.make_file("a.py")
         self.make_file("b.py")
@@ -130,6 +134,8 @@ class WebSocketTest(TempProjectCase, unittest.IsolatedAsyncioTestCase):
             ({"type": "delete", "path": "missing.py"}, "delete", "not_found"),
             ({"type": "delete", "path": "../x.py"}, "delete", "invalid"),
             ({"type": "open", "path": "missing.py"}, "open", "not_found"),
+            ({"type": "mkdir", "path": "a.py"}, "mkdir", "conflict"),
+            ({"type": "mkdir", "path": "../x"}, "mkdir", "invalid"),
             ({"type": "write", "path": "a.py", "content": "x", "seq": "1"}, "write", "invalid"),
         ]
         for message, op, code in cases:

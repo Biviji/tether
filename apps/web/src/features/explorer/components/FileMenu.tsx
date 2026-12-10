@@ -9,8 +9,8 @@ import styles from "./FileMenu.module.css";
 export type FileAction = "open" | "new-here" | "rename" | "copy-path" | "delete";
 
 /**
- * Board: FileMenu. "New folder" and "Duplicate" from the board wait for protocol messages
- * that don't exist yet, so they are left out rather than faked.
+ * Board: FileMenu. "Duplicate" from the board waits for a protocol message that doesn't exist yet,
+ * so it is left out rather than faked. "New folder" lives in the Files toolbar.
  */
 export function FileMenu({ path, root, onAction, onClose }: {
   path: string | null;

@@ -61,7 +61,7 @@ class ApiTest(HttpCase):
 
         status, _, body = self.get(f"/api/files?t={TOKEN}")
         self.assertEqual(status, 200)
-        self.assertEqual(json.loads(body), {"root": self.root.name, "files": ["main.py"]})
+        self.assertEqual(json.loads(body), {"root": self.root.name, "files": ["main.py"], "folders": []})
 
     def test_api_responses_keep_their_own_caching(self) -> None:
         _, headers, _ = self.get(f"/api/files?t={TOKEN}")

@@ -136,6 +136,7 @@ function ConnectedApp({ session }: { session: Session }) {
                 current={current}
                 onOpen={(path) => session.openFile(path)}
                 onCreate={(folder) => session.createFile(folder)}
+                onCreateFolder={() => session.createFolder()}
                 onAction={session.fileAction}
                 onSearch={openSearch}
               />

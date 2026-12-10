@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 from api.dependencies import Services, get_services
 from api.routers import terminal
 from api.schemas.sync import (
-    MESSAGE_TYPES, CloseMessage, DeleteMessage, OpenMessage, PingMessage, RenameMessage, WriteMessage,
+    MESSAGE_TYPES, CloseMessage, DeleteMessage, MkdirMessage, OpenMessage, PingMessage, RenameMessage, WriteMessage,
     client_message,
 )
 from api.schemas.terminal import RUN_TYPES
@@ -135,6 +135,8 @@ def dispatch(session: SyncSession, message: object) -> Event | None:
             return session.rename(path, to)
         case DeleteMessage(path=path):
             return session.delete(path)
+        case MkdirMessage(path=path):
+            return session.make_folder(path)
         case CloseMessage():
             session.close()
             return None

@@ -24,6 +24,15 @@ describe("tree rows", () => {
     ]);
   });
 
+  it("shows empty folders the agent listed", () => {
+    const rows = visibleRows(["a.py"], new Set(["new"]), ["new", "new/inner"]);
+    expect(rows.map((r) => `${"  ".repeat(r.depth)}${r.kind === "dir" ? r.name + "/" : r.name}`)).toEqual([
+      "new/",
+      "  inner/",
+      "a.py",
+    ]);
+  });
+
   it("searches names before paths, case-insensitively, with the folder shown", () => {
     const rows = searchRows(FILES, "  A.T ");
     expect(rows[0]).toMatchObject({ name: "a.ts", dir: "apps/web/src" });
@@ -145,7 +154,7 @@ describe("Files screen", () => {
   async function renderFiles(overrides: Partial<Parameters<typeof FilesScreen>[0]> = {}) {
     const explorer = createExplorerStore(async () => ({ root: "tether", files: FILES }));
     await explorer.load();
-    const props = { explorer, current: "apps/agent/main.py", onOpen: vi.fn(), onCreate: vi.fn(), onAction: vi.fn(), onSearch: vi.fn(), ...overrides };
+    const props = { explorer, current: "apps/agent/main.py", onOpen: vi.fn(), onCreate: vi.fn(), onCreateFolder: vi.fn(), onAction: vi.fn(), onSearch: vi.fn(), ...overrides };
     render(<FilesScreen {...props} />);
     return props;
   }
@@ -178,21 +187,17 @@ describe("Files screen", () => {
       throw new ApiError(0, "Can't reach your PC");
     });
     await explorer.load();
-    render(<FilesScreen explorer={explorer} current={null} onOpen={vi.fn()} onCreate={vi.fn()} onAction={vi.fn()} onSearch={vi.fn()} />);
+    render(<FilesScreen explorer={explorer} current={null} onOpen={vi.fn()} onCreate={vi.fn()} onCreateFolder={vi.fn()} onAction={vi.fn()} onSearch={vi.fn()} />);
     expect(screen.getByRole("heading", { name: "Can't load your files" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
-  it("shows the open file: unfolds to it and flashes its row, on every tap", async () => {
-    await renderFiles();
-    await userEvent.click(screen.getByRole("button", { name: "Collapse all" }));
-    const target = screen.getByRole("button", { name: "Show open file in tree" });
-    await userEvent.click(target);
-    const tree = screen.getByRole("tree");
-    expect(within(tree).getByRole("treeitem", { selected: true })).toHaveClass(/flash/);
-    expect(within(tree).queryByRole("button", { name: "a.ts" })).not.toBeInTheDocument();   // apps/web was folded, stays so
-    await userEvent.click(target);
-    expect(within(tree).getByRole("treeitem", { selected: true })).toHaveTextContent("main.py");   // still shown
+  it("asks for a new file or a new folder from the toolbar", async () => {
+    const props = await renderFiles();
+    await userEvent.click(screen.getByRole("button", { name: "New folder" }));
+    expect(props.onCreateFolder).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole("button", { name: "New file" }));
+    expect(props.onCreate).toHaveBeenCalledOnce();
   });
 
   it("switches between Collapse all and Expand all", async () => {

@@ -32,6 +32,7 @@
         { "$ref": "#/$defs/Write" },
         { "$ref": "#/$defs/Rename" },
         { "$ref": "#/$defs/Delete" },
+        { "$ref": "#/$defs/Mkdir" },
         { "$ref": "#/$defs/Close" },
         { "$ref": "#/$defs/Ping" },
         { "$ref": "#/$defs/RunStart" },
@@ -75,6 +76,14 @@
       "required": ["type", "path"],
       "properties": {
         "type": { "const": "delete" },
+        "path": { "$ref": "#/$defs/Path" }
+      }
+    },
+    "Mkdir": {
+      "type": "object",
+      "required": ["type", "path"],
+      "properties": {
+        "type": { "const": "mkdir" },
         "path": { "$ref": "#/$defs/Path" }
       }
     },
@@ -123,6 +132,7 @@
         { "$ref": "#/$defs/External" },
         { "$ref": "#/$defs/Renamed" },
         { "$ref": "#/$defs/Deleted" },
+        { "$ref": "#/$defs/Made" },
         { "$ref": "#/$defs/Error" },
         { "$ref": "#/$defs/Pong" },
         { "$ref": "#/$defs/RunApproval" },
@@ -191,6 +201,14 @@
         "path": { "$ref": "#/$defs/Path" }
       }
     },
+    "Made": {
+      "type": "object",
+      "required": ["type", "path"],
+      "properties": {
+        "type": { "const": "made" },
+        "path": { "$ref": "#/$defs/Path" }
+      }
+    },
     "Error": {
       "type": "object",
       "required": ["type", "code", "message"],
@@ -198,7 +216,7 @@
         "type": { "const": "error" },
         "code": { "enum": ["invalid", "not_found", "conflict", "unsupported", "error"] },
         "message": { "type": "string", "description": "Human-readable; shown to the user as-is." },
-        "op": { "enum": ["open", "write", "rename", "delete", "close", "ping", "run.start", "run.stop"], "description": "Type of the request that failed." }
+        "op": { "enum": ["open", "write", "rename", "delete", "mkdir", "close", "ping", "run.start", "run.stop"], "description": "Type of the request that failed." }
       }
     },
     "Pong": {

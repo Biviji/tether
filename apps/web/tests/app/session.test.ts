@@ -187,6 +187,13 @@ describe("session", () => {
     expect(socket.sent).toContainEqual({ type: "open", path: "leetcode/2.py", create: true });
   });
 
+  it("starts a new file at the project root before any file is open", async () => {
+    const { session } = await connected();
+    vi.mocked(askForPath).mockResolvedValue(null);
+    await session.createFile();
+    expect(vi.mocked(askForPath).mock.calls[0][0].initial).toBe("");
+  });
+
   it("refuses to create a name that exists", async () => {
     const { session } = await connected();
     vi.mocked(askForPath).mockResolvedValue(null);
@@ -194,15 +201,36 @@ describe("session", () => {
     expect(vi.mocked(askForPath).mock.calls[0][0].validate?.("a.py")).toMatch(/already exists/);
   });
 
-  it("starts a new folder with its first file", async () => {
+  it("makes just the folder, and New file then starts in it", async () => {
     const { session, socket } = await connected();
-    vi.mocked(askForPath).mockResolvedValueOnce("leetcode/arrays").mockResolvedValueOnce("leetcode/arrays/rotate.py");
+    vi.mocked(askForPath).mockResolvedValueOnce("leetcode/arrays");
     await session.createFolder("leetcode");
-    const [folderAsk, fileAsk] = vi.mocked(askForPath).mock.calls.map(([request]) => request);
+    const folderAsk = vi.mocked(askForPath).mock.calls[0][0];
     expect(folderAsk).toMatchObject({ title: "New folder", folder: true, initial: "leetcode/" });
     expect(folderAsk.validate?.("leetcode/trees")).toBe("");
-    expect(fileAsk).toMatchObject({ title: "New file", initial: "leetcode/arrays/" });
-    expect(socket.sent).toContainEqual({ type: "open", path: "leetcode/arrays/rotate.py", create: true });
+    expect(socket.sent).toContainEqual({ type: "mkdir", path: "leetcode/arrays" });
+    expect(vi.mocked(askForPath)).toHaveBeenCalledOnce();                // no New file sheet
+
+    socket.receive({ type: "made", path: "leetcode/arrays" });
+    expect(session.explorer.hasFolder("leetcode/arrays")).toBe(true);
+    expect(session.explorer.store.get().open.has("leetcode/arrays")).toBe(true);
+
+    vi.mocked(askForPath).mockResolvedValueOnce(null);
+    await session.createFile();
+    expect(vi.mocked(askForPath).mock.calls[1][0].initial).toBe("leetcode/arrays/");
+  });
+
+  it("knows the empty folders the PC listed", async () => {
+    const { session } = await connected();
+    expect(session.explorer.hasFolder("empty")).toBe(false);
+    const listed = createSession("tok", {
+      url: "ws://test",
+      fetchListing: async () => ({ root: "tether", files: ["a.py"], folders: ["empty"] }),
+      createSocket: (options: SocketOptions) => new FakeSocket(options.handlers),
+      tabs: createTabsStore(null),
+    });
+    await listed.explorer.load();
+    expect(listed.explorer.hasFolder("empty")).toBe(true);
   });
 
   it("won't make a folder that already exists", async () => {
@@ -258,6 +286,16 @@ describe("session", () => {
     expect(request.validate?.("leetcode/1.py")).toMatch(/already the file's name/);
     expect(request.validate?.("a.py")).toMatch(/already exists/);
     expect(request.validate?.("LEETCODE/1.py")).toBe("");      // changing only the case is fine
+  });
+
+  it("offers file types when renaming, but not a bare type", async () => {
+    const { session } = await connected();
+    vi.mocked(askForPath).mockResolvedValue(null);
+    await session.renameFile("leetcode/1.py");
+    const request = vi.mocked(askForPath).mock.calls[0][0];
+    expect(request.types).toContain("java");
+    expect(request.validate?.("leetcode/.java")).toBe("Add a name before .java.");
+    expect(request.validate?.("leetcode/1.java")).toBe("");
   });
 
   it("resumes writing under the old name when the rename fails", async () => {

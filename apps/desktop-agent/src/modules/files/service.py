@@ -1,5 +1,5 @@
 """
-Project file operations: list, read, write, create, rename, delete.
+Project file operations: list, read, write, create, rename, delete, and making folders.
 
 Rules that live here:
 - every path is validated (PathValidator) before touching the disk
@@ -14,7 +14,7 @@ from core.logging import get_logger
 from infrastructure.filesystem.local_fs import LocalFileSystem
 from infrastructure.filesystem.path_validator import PathValidator
 from modules.files.exceptions import (
-    FileAlreadyExistsError, FileMissingError, FileTooLargeError, NotATextFileError, SameNameError,
+    FileAlreadyExistsError, FileMissingError, FolderAlreadyExistsError, FileTooLargeError, NotATextFileError, SameNameError,
 )
 from modules.files.models import FileContent, FileListing
 
@@ -37,16 +37,21 @@ class FileService:
     # ------------------------------------------------------------------ queries
     def list_files(self) -> FileListing:
         files: list[str] = []
-        for path in self._fs.walk_files(self._paths.root, keep_dir=self._paths.is_listed_dir):
-            try:
-                if self._fs.size(path) > self._max_bytes:
+        folders: list[str] = []
+        for dirs, paths in self._fs.walk(self._paths.root, keep_dir=self._paths.is_listed_dir):
+            folders.extend(self._paths.relative(d) for d in dirs)
+            for path in paths:
+                try:
+                    if self._fs.size(path) > self._max_bytes:
+                        continue
+                except OSError:
                     continue
-            except OSError:
-                continue
-            files.append(self._paths.relative(path))
+                files.append(self._paths.relative(path))
+                if len(files) >= self._max_listed:
+                    break
             if len(files) >= self._max_listed:
                 break
-        return FileListing(root_name=self.root_name, files=files)
+        return FileListing(root_name=self.root_name, files=sorted(files), folders=sorted(folders))
 
     def read(self, rel: str) -> FileContent:
         path = self._paths.resolve(rel)
@@ -85,6 +90,19 @@ class FileService:
     def create_if_missing(self, rel: str) -> None:
         if self._fs.touch(self._paths.resolve(rel)):
             log.info("created %s", rel)
+
+    def make_folder(self, rel: str) -> str:
+        """Create an empty folder (and missing parents). Returns its relative path."""
+        path = self._paths.resolve(rel)
+        if self._fs.exists(path):
+            raise FolderAlreadyExistsError() if not self._fs.is_file(path) else FileAlreadyExistsError()
+        try:
+            self._fs.make_dir(path)
+        except FileExistsError:
+            raise FolderAlreadyExistsError() from None
+        rel = self._paths.relative(path)
+        log.info("made folder %s", rel)
+        return rel
 
     def rename(self, src_rel: str, dst_rel: str) -> str:
         """Rename or move a file inside the project. Returns the new relative path."""
