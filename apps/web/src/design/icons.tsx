@@ -104,10 +104,11 @@ export const NewFolderIcon = (p: IconProps) => (
   </Icon>
 );
 
+/** A pencil writing on a line: edit the name. */
 export const RenameIcon = (p: IconProps) => (
   <Icon {...p}>
-    <circle cx="10" cy="10" r="2.6" />
-    <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4" />
+    <path d="M12.6 3.6a1.6 1.6 0 0 1 2.3 0l1.5 1.5a1.6 1.6 0 0 1 0 2.3L8.3 15.5 4.5 16.5l1-3.8z" />
+    <path d="M11.2 5l3.8 3.8M11 16.5h5.5" />
   </Icon>
 );
 
