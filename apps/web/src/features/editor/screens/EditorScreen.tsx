@@ -15,7 +15,9 @@ import {
   caretPosition, complete, duplicateLine, indent, insert, moveCaret, outdent, run, smartBackspaceOf, smartEnter,
   typeChar, type Command,
 } from "../commands";
+import type { Checker } from "../check";
 import { CodeEditor } from "../codemirror/CodeEditor";
+import { problemAtCaret } from "../codemirror/diagnostics";
 import { TabStrip } from "../components/TabStrip";
 import { EditorToolbar, type ToolbarAction } from "../keyboard/EditorToolbar";
 import { Keyboard, type KeyboardProps } from "../keyboard/Keyboard";
@@ -43,6 +45,8 @@ export interface EditorScreenProps {
   onShowInTree: () => void;
   /** Run the open file on the PC (the toolbar's Run); null when it can't be run. */
   onRun?: (() => void) | null;
+  /** The PC's syntax check for C and C++; null when the agent has none. */
+  onCheck?: Checker | null;
 }
 
 /**
@@ -52,12 +56,14 @@ export interface EditorScreenProps {
  */
 export function EditorScreen({
   sync, tabs, online, project, onRename, onDelete, onBrowse, onSwitch, onCloseTab, onShowInTree, onRun = null,
+  onCheck = null,
 }: EditorScreenProps) {
   const { path, text, version, unsaved, loaded, goto } = useStore(sync.store);
   const { paths: open, previews } = useStore(tabs.store);
   const [showAll, setShowAll] = useState(false);
   const view = useRef<EditorView | null>(null);
   const [caret, setCaret] = useState({ line: 1, column: 1 });
+  const [problem, setProblem] = useState<ReturnType<typeof problemAtCaret>>(null);
   const [hint, setHint] = useState<{ id: number; tag: string; text: string } | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   /** The names around the caret, worked out once per text and caret position. */
@@ -123,6 +129,7 @@ export function EditorScreen({
   };
   const onCaret = (state: EditorState) => {
     setCaret(caretPosition(state));
+    setProblem(problemAtCaret(state));
     const current = typingIn(state);
     setSuggestions(current ? suggest(current.prefix, current.words) : []);
   };
@@ -222,6 +229,7 @@ export function EditorScreen({
           readOnly={!loaded}
           onEdit={(edited) => sync.edit(edited)}
           onCaret={onCaret}
+          check={onCheck}
           viewRef={view}
         />
         {hint && (
@@ -232,7 +240,14 @@ export function EditorScreen({
       </div>
 
       <div className={styles.status}>
-        <span>Ln {caret.line}, Col {caret.column}</span>
+        <span className={styles.where}>
+          Ln {caret.line}, Col {caret.column}
+          {problem && (
+            <span className={cx(styles.problem, problem.severity === "error" ? styles.error : styles.warning)}>
+              {" · "}{problem.message}
+            </span>
+          )}
+        </span>
         <span className={cx(unsaved && styles.pending)} role="status">{syncLabel}</span>
       </div>
 

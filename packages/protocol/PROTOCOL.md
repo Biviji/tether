@@ -1,4 +1,4 @@
-# Phone ↔ agent protocol (v0.5)
+# Phone ↔ agent protocol (v0.6)
 
 The contract between `apps/web` (the phone app) and `apps/desktop-agent`. Both sides must follow it, and
 changing it means updating both. It's written down three ways:
@@ -65,6 +65,7 @@ An agent that sends no `hello` speaks v0.1.
 | 0.3 | `base`, `saved`, `client`, and merged `ack`s: edits on both sides are merged. |
 | 0.4 | Git over HTTP (`/api/git/*`, see "Git"). The WebSocket is unchanged. |
 | 0.5 | Running code: `run.*` messages and `/api/run/*` history. |
+| 0.6 | Syntax check of C and C++: `POST /api/check`. The WebSocket is unchanged. |
 
 ### Rules
 - Full-content writes, debounced on the phone (150 ms). Simple and safe for source files under 1 MB.
@@ -197,11 +198,12 @@ See `openapi.yaml` for the exact shapes.
 | `GET /api/files?t=` | yes | `{ root, files }` |
 | `/api/git/*?t=` | yes | git, see below |
 | `/api/run/*?t=` | yes | run history, see below |
+| `POST /api/check?t=` | yes | syntax check, see below |
 | `GET /health` | no | `{ ok: true }` |
 
 A failed `/api/*` request answers with a non-2xx status and `{ code, message }`, the same `code`s
 and the same meaning of `message` as the WebSocket's `error` (400 `invalid`, 404 `not_found`,
-409 `conflict` and the git codes, 422 `unsupported`, 500 `error`). A wrong token is a plain 403.
+409 `conflict` and the git codes, 422 `unsupported`, 504 `timeout`, 500 `error`). A wrong token is a plain 403.
 
 ### Git
 Git runs on the PC with its own `git` and the user's existing credentials, in the project folder.
@@ -269,3 +271,27 @@ A phone that reconnects during a run gets the output so far from `run.get` and t
 `run.output` chunks whose `at` is past what it has. A phone on a link too slow for the output
 misses chunks instead of falling ever further behind: `at` then skips ahead of what it has, and it
 fetches the rest the same way.
+
+### Syntax check
+The phone asks the PC's compiler about the C or C++ it is editing, while it is typed, to show
+problems on their lines without building or running anything.
+
+| Name | Request | Reply |
+|---|---|---|
+| `check` | `POST /api/check` `{ path, text }` | `{ checker, diagnostics: [Diagnostic] }` |
+
+- `path` is the project-relative file (`.c`, `.cpp`, `.cc`, `.cxx`, `.c++`). It picks the language
+  and the folder `#include "…"` looks in; the file doesn't have to be saved, or exist yet.
+- `text` is what the editor shows, checked instead of the file on disk, which may be a keystroke
+  behind. At most 1 MB. Nothing is written.
+- `checker` is the compiler that checked it: `gcc`, `clang` or `cc` for C, `g++`, `clang++` or `c++`
+  for C++, the first one installed. It runs with `-fsyntax-only -Wall`.
+- `Diagnostic`: `line` and `column` (1-based; `column` is 1 when the compiler names none), `severity`
+  (`error`, `warning` or `info` for a compiler note) and `message`. At most 100, only about this
+  file: a problem inside an included header isn't listed.
+- In practice mode the text is checked on its own, as Run file runs it: `#include "helper.h"` is
+  reported as not found.
+
+Errors: 422 `unsupported` for any other file type, 404 `not_found` when no compiler is installed,
+400 `invalid` for a path outside the project or a text over 1 MB, 504 `timeout` when the check takes
+over 10 seconds.

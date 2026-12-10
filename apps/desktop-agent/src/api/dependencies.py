@@ -12,6 +12,7 @@ from starlette.requests import HTTPConnection
 
 from config import Settings
 from modules.auth.service import AuthService
+from modules.check.service import CheckService
 from modules.connections.service import ConnectionRegistry
 from modules.files.service import FileService
 from modules.git.service import GitService
@@ -28,6 +29,7 @@ class Services:
     connections: ConnectionRegistry
     git: GitService
     terminal: TerminalService
+    check: CheckService
 
 
 def get_services(conn: HTTPConnection) -> Services:
